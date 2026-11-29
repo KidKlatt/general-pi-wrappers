@@ -34,12 +34,30 @@ def problems(game: dict, folder: str) -> list[str]:
         out.append("wrapper.version is not semver")
     if w.get("status") not in STATUSES:
         out.append(f"wrapper.status must be one of {sorted(STATUSES)}")
+    iso_sources = game.get("iso_sources", [])
+    if not isinstance(iso_sources, list):
+        out.append("iso_sources must be a list")
+        iso_sources = []
+    if len(game["gog_products"]) + len(iso_sources) < 1:
+        out.append("must define at least one gog_products or iso_sources entry")
     for p in game["gog_products"]:
         if not re.fullmatch(r"\d+", str(p.get("product_id", ""))):
             out.append(f"product_id {p.get('product_id')!r} is not numeric")
         for f in p.get("installer", {}).get("files", []):
             if not re.fullmatch(r"[0-9a-f]{64}", f.get("sha256", "")):
                 out.append(f"bad sha256 for {f.get('name')}")
+    for i, s in enumerate(iso_sources):
+        if not isinstance(s, dict) or not isinstance(s.get("title"), str) or not s["title"]:
+            out.append(f"iso_sources[{i}].title is missing")
+        files = s.get("files") if isinstance(s, dict) else None
+        if not isinstance(files, list) or not files:
+            out.append(f"iso_sources[{i}].files must be a non-empty list")
+        else:
+            for f in files:
+                if not (isinstance(f, dict) and isinstance(f.get("name"), str) and f["name"] and isinstance(f.get("bytes"), int)):
+                    out.append(f"iso_sources[{i}].files entries need name and integer bytes")
+                if not isinstance(f, dict) or not re.fullmatch(r"[0-9a-f]{64}", f.get("sha256", "")):
+                    out.append(f"bad sha256 for {f.get('name') if isinstance(f, dict) else 'iso_sources'}")
     out += interface_problems(game.get("entry_points", {}), ROOT / "games" / folder)
     out += info_problems(game)
     return out
@@ -171,6 +189,30 @@ def build() -> tuple[dict, list[str]]:
             if pid in seen:
                 errors.append(f"{folder}: product {pid} already claimed by {seen[pid]}")
             seen[pid] = folder
+        products = [
+            {
+                "product_id": str(p.get("product_id")),
+                "title": p.get("title"),
+                "gog_build_id": p.get("gog_build_id"),
+                "gog_installer_build": p.get("installer", {}).get("gog_installer_build"),
+                "files": p.get("installer", {}).get("files", []),
+            }
+            for p in game.get("gog_products", [])
+        ]
+        iso_sources = game.get("iso_sources") or []
+        if isinstance(iso_sources, list):
+            for idx, s in enumerate(iso_sources):
+                pid = f"iso:{folder}" if len(iso_sources) == 1 else f"iso:{folder}:{idx}"
+                if pid in seen:
+                    errors.append(f"{folder}: product {pid} already claimed by {seen[pid]}")
+                seen[pid] = folder
+                products.append({
+                    "product_id": pid,
+                    "title": s.get("title") if isinstance(s, dict) else None,
+                    "gog_build_id": None,
+                    "gog_installer_build": None,
+                    "files": s.get("files", []) if isinstance(s, dict) else [],
+                })
         version = game.get("wrapper", {}).get("version")
         ep = game.get("entry_points", {})
         notes = game.get("notes", {})
@@ -200,16 +242,7 @@ def build() -> tuple[dict, list[str]]:
                 }
                 for t in game.get("targets", [])
             ],
-            "products": [
-                {
-                    "product_id": str(p.get("product_id")),
-                    "title": p.get("title"),
-                    "gog_build_id": p.get("gog_build_id"),
-                    "gog_installer_build": p.get("installer", {}).get("gog_installer_build"),
-                    "files": p.get("installer", {}).get("files", []),
-                }
-                for p in game.get("gog_products", [])
-            ],
+            "products": products,
         })
     return {"catalog_version": CATALOG_VERSION, "games": games}, errors
 

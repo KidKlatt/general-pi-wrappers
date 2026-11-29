@@ -5,6 +5,10 @@
   "description": "One file per game folder. Says which GOG products and installer builds the wrapper was made and tested against, and which version of the wrapper this is. Read by tools/build-catalog.py and, later, by the entry tool that matches a user's GOG library.",
   "type": "object",
   "required": ["schema_version", "slug", "short_id", "title", "wrapper", "gog_products"],
+  "anyOf": [
+    { "properties": { "gog_products": { "minItems": 1 } } },
+    { "required": ["iso_sources"], "properties": { "iso_sources": { "minItems": 1 } } }
+  ],
   "$defs": {
     "options": {
       "type": "array",
@@ -69,7 +73,6 @@
     },
     "gog_products": {
       "type": "array",
-      "minItems": 1,
       "items": {
         "type": "object",
         "required": ["product_id", "title", "installer"],
@@ -102,6 +105,35 @@
           },
           "main_exe": { "type": "string" },
           "launch_exe": { "type": "string" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "iso_sources": {
+      "type": "array",
+      "description": "User-owned disc image sources for non-GOG releases.",
+      "items": {
+        "type": "object",
+        "required": ["title", "files"],
+        "properties": {
+          "title": { "type": "string" },
+          "volume_label": { "type": "string" },
+          "format": { "type": "string" },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["name", "bytes", "sha256"],
+              "properties": {
+                "name": { "type": "string" },
+                "bytes": { "type": "integer" },
+                "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+              }
+            }
+          },
+          "main_exe": { "type": "string" },
+          "expansion_exe": { "type": "string" },
           "notes": { "type": "string" }
         }
       }

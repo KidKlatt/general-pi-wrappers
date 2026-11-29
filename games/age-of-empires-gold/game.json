@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "slug": "age-of-empires-gold",
+  "short_id": "aoeg",
+  "title": "Age of Empires: Gold Edition",
+  "wrapper": {
+    "version": "0.2.0",
+    "status": "playable",
+    "phase": "5 - Published (playable; ongoing 1-week L7 playtest)",
+    "updated": "2026-11-28",
+    "public_repo": null,
+    "changelog": "CHANGELOG.md"
+  },
+  "gog_products": [],
+  "iso_sources": [
+    {
+      "title": "Age of Empires: Gold Edition",
+      "volume_label": "AOE",
+      "format": "iso",
+      "files": [
+        {
+          "name": "AOE.ISO",
+          "bytes": 282060800,
+          "sha256": "ea597eccd30cbc9ad600a8f91f516c0a6a5474bfe0f945726bd2028fd3d3bbab"
+        }
+      ],
+      "main_exe": "EMPIRES.EXE",
+      "expansion_exe": "EMPIRESX.EXE",
+      "notes": "User-owned Microsoft retail CD-ROM ISO (EMPIRES.EXE 1.0b + EMPIRESX.EXE 1.0, pure ISO-9660 8.3, no SafeDisc); emitted in catalog.json as product_id iso:age-of-empires-gold."
+    }
+  ],
+  "targets": [
+    {
+      "device": "pi4",
+      "ram_gb": 4,
+      "resolution": "1280x720 (true 16:9 via optional UPatch HD) / 1024x768 (vanilla)",
+      "config": "Hangover 11.16 + FEX (libwow64fex.dll), UPatch HD 1.2-R4 1280x720 + cnc-ddraw 7.1.0.0 OpenGL bilinear (maintas=true -> 1920x1080), NOSTARTUP",
+      "fps": {
+        "typical": 59.8,
+        "low": 43.2,
+        "scene": "15-minute 4-player Death Match combat L6 at true 1280x720 16:9 (887 Mesa HUD samples: avg 59.78 FPS, min 43.21 FPS at match-end Achievements transition, max 60.57 FPS; vanilla 1024x768 averaged 58.37 FPS)"
+      },
+      "rating": "smooth",
+      "tested": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7"
+      ],
+      "result": "Human L7 initial playtest rated smooth (ongoing 1-week playtest); L6 15-min Death Match and Gate 4 repeatability passed at true 1280x720 16:9 (59.78 avg FPS, temp max 54.0 C, throttled 0x0, 0 fatal hits)",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi4-aoeg.env"
+    }
+  ],
+  "notes": {
+    "summary": "Age of Empires: Gold Edition (base 1.0b + The Rise of Rome 1.0) on Hangover 11.16 + FEX from user-owned CD ISO, with cnc-ddraw 7.1.0.0 and optional sandboxed UPatch HD 1.2-R4 support for true 1280x720 16:9.",
+    "known_issues": [
+      "Intro AVI videos crash with winegstreamer enabled and throw an MCI codec dialog when winegstreamer is disabled; NOSTARTUP is passed automatically.",
+      "AOE.ISO uses pure ISO-9660 8.3 without Joliet; setup runs AOESETUP.EXE under winxp with Wine D: mapped as cdrom (label AOE).",
+      "Vanilla EMPIRESX.EXE only supports 4:3 modes up to 1024x768; optional user-supplied UPatch HD 1.2-R4 (never included in repo) adds true 1280x720 16:9 for Rise of Rome."
+    ],
+    "tips": [
+      "Default launch fills 1920x1080 unstretched at 1280x720 when UPatch HD is applied (use --fit for 4:3 pillarboxed, --window for Wine desktop, --base for original Age of Empires 1.0b).",
+      "Press F10 in game to save, load, or quit cleanly."
+    ]
+  },
+  "requirements": {
+    "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages",
+    "disk_gb": 3,
+    "tested_on": "Raspberry Pi 4 Model B Rev 1.5 (4 GB), Debian 13 trixie, Mesa 26.2.6, Hangover 11.16",
+    "setup_time": null
+  },
+  "stack": {
+    "emulation": "Hangover 11.16 (system install) with FEX back-end (HODLL=libwow64fex.dll)",
+    "wine": "Hangover 11.16 (winxp prefix ~/aoeg/prefixes/hangover)",
+    "graphics": "cnc-ddraw 7.1.0.0 OpenGL bilinear / WineD3D (V3D 4.2.14.0)",
+    "mesa": "System Mesa (26.2.6)",
+    "own_components": [
+      {
+        "name": "cnc-ddraw config",
+        "kind": "ddraw.ini",
+        "source": "config/cnc-ddraw/ddraw.ini"
+      },
+      {
+        "name": "UPatch HD helper (optional, user-supplied archive not redistributed)",
+        "kind": "sandboxed Inno Setup extractor and registry/resolution toggle",
+        "source": "scripts/pi/apply-upatch.sh, scripts/pi/sandbox.sh"
+      }
+    ]
+  },
+  "depends_on": [
+    {
+      "project": "system",
+      "path": "/usr (hangover-wine 11.16, hangover-libwow64fex)",
+      "what": "Hangover 11.16 with its FEX back-end, installed by setup.sh from the official release if missing"
+    }
+  ],
+  "provides": [],
+  "entry_points": {
+    "setup": "scripts/pi/setup.sh",
+    "play": "scripts/pi/play.sh",
+    "desktop": [
+      "config/desktop/Age-of-Empires-Gold.desktop"
+    ],
+    "setup_interface": 1,
+    "setup_options": [],
+    "play_options": [
+      {
+        "option": "--fps",
+        "label": "FPS counter",
+        "help": "Mesa's frame-rate counter in the top-left corner"
+      },
+      {
+        "type": "choice",
+        "id": "display",
+        "label": "Display",
+        "help": "How the game shows on the screen",
+        "default": "full",
+        "choices": [
+          {
+            "value": "full",
+            "label": "Full screen (true 16:9 with UPatch HD, stretched vanilla)",
+            "args": []
+          },
+          {
+            "value": "fit",
+            "label": "4:3 full screen (side bars)",
+            "args": [
+              "--fit"
+            ]
+          },
+          {
+            "value": "window",
+            "label": "Window (game size)",
+            "args": [
+              "--window"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "choice",
+        "id": "edition",
+        "label": "Edition",
+        "help": "Which game executable play.sh launches",
+        "default": "ror",
+        "choices": [
+          {
+            "value": "ror",
+            "label": "The Rise of Rome (Gold Expansion)",
+            "args": []
+          },
+          {
+            "value": "base",
+            "label": "Age of Empires (1997 original 1.0b)",
+            "args": [
+              "--base"
+            ]
+          }
+        ]
+      }
+    ],
+    "uninstall": "scripts/pi/uninstall.sh"
+  }
+}
