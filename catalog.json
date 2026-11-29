@@ -2,6 +2,51 @@
   "catalog_version": 2,
   "games": [
     {
+      "slug": "age-of-empires-gold",
+      "short_id": "aoeg",
+      "title": "Age of Empires: Gold Edition",
+      "path": "games/age-of-empires-gold",
+      "wrapper_version": "0.2.0",
+      "tag": "age-of-empires-gold/v0.2.0",
+      "status": "playable",
+      "min_manager_version": "0.2.0",
+      "setup_interface": 1,
+      "uninstall": true,
+      "summary": "Age of Empires: Gold Edition (base 1.0b + The Rise of Rome 1.0) on Hangover 11.16 + FEX from user-owned CD ISO, with cnc-ddraw 7.1.0.0 and optional sandboxed UPatch HD 1.2-R4 support for true 1280x720 16:9.",
+      "known_issues": 3,
+      "requirements": {
+        "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages",
+        "disk_gb": 3,
+        "tested_on": "Raspberry Pi 4 Model B Rev 1.5 (4 GB), Debian 13 trixie, Mesa 26.2.6, Hangover 11.16",
+        "setup_time": null
+      },
+      "performance": [
+        {
+          "device": "pi4",
+          "ram_gb": 4,
+          "config": "Hangover 11.16 + FEX (libwow64fex.dll), UPatch HD 1.2-R4 1280x720 + cnc-ddraw 7.1.0.0 OpenGL bilinear (maintas=true -> 1920x1080), NOSTARTUP",
+          "fps_typical": 59.8,
+          "fps_low": 43.2,
+          "rating": "smooth"
+        }
+      ],
+      "products": [
+        {
+          "product_id": "iso:age-of-empires-gold",
+          "title": "Age of Empires: Gold Edition",
+          "gog_build_id": null,
+          "gog_installer_build": null,
+          "files": [
+            {
+              "name": "AOE.ISO",
+              "bytes": 282060800,
+              "sha256": "ea597eccd30cbc9ad600a8f91f516c0a6a5474bfe0f945726bd2028fd3d3bbab"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "slug": "civilization-3",
       "short_id": "civ3",
       "title": "Sid Meier's Civilization III Complete",

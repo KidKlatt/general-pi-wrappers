@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Age of Empires Gold
+Comment=Play Age of Empires: The Rise of Rome (Hangover Wine)
+Exec=@GAME_HOME@/scripts/pi/play.sh
+Icon=@GAME_HOME@/icon.png
+Terminal=false
+Categories=Game;StrategyGame;
