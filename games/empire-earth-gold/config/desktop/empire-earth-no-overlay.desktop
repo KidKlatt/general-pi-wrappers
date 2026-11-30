@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Empire Earth (no overlay)
+Comment=Empire Earth without the GDI overlay: use it if the game freezes when you select units
+Exec=@GAME_HOME@/scripts/pi/play.sh --no-overlay
+Icon=applications-games
+Terminal=false
+Categories=Game;StrategyGame;

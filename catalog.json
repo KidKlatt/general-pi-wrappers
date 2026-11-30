@@ -92,6 +92,51 @@
       ]
     },
     {
+      "slug": "empire-earth-gold",
+      "short_id": "eeg",
+      "title": "Empire Earth Gold Edition",
+      "path": "games/empire-earth-gold",
+      "wrapper_version": "0.1.0",
+      "tag": "empire-earth-gold/v0.1.0",
+      "status": "in-progress",
+      "min_manager_version": "0.2.0",
+      "setup_interface": 1,
+      "uninstall": true,
+      "summary": "Empire Earth Gold Edition (base game) on a private Hangover 11.16 + FEX with five Wine files rebuilt from source with this project's patch (faster DirectDraw/Direct3D paths, Wayland driver fix), full screen on Wine's Wayland driver. Preliminary: skirmishes run well, large battles are slow.",
+      "known_issues": 5,
+      "requirements": {
+        "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+        "disk_gb": 10,
+        "tested_on": "Raspberry Pi 4 Model B Rev 1.5 (4 GB), Debian 13 trixie, Hangover 11.16",
+        "setup_time": "about 15 minutes on a Pi 4 (the Wine build about 10), plus apt installs on a new Pi"
+      },
+      "performance": [
+        {
+          "device": "pi4",
+          "ram_gb": 4,
+          "config": "default setup (config/profile-play.env)",
+          "fps_typical": 33,
+          "fps_low": 9,
+          "rating": null
+        }
+      ],
+      "products": [
+        {
+          "product_id": "1207658777",
+          "title": "Empire Earth Gold",
+          "gog_build_id": "58180155540805121",
+          "gog_installer_build": 78415,
+          "files": [
+            {
+              "name": "setup_empire_earth_gold_2.0.0.2974_gog_v3_(78415).exe",
+              "bytes": 667424136,
+              "sha256": "65758cb47fc9f8073fbc66ecc71dbd8f7ee573787100ee14c5e8a1f00acfd0da"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "slug": "medieval-total-war",
       "short_id": "mtw",
       "title": "Medieval: Total War",

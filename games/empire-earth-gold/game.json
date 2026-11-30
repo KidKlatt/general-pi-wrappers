@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "slug": "empire-earth-gold",
+  "short_id": "eeg",
+  "title": "Empire Earth Gold Edition",
+  "wrapper": {
+    "version": "0.1.0",
+    "status": "in-progress",
+    "phase": "4 - Speed (preliminary wrapper 0.1.0): full screen on Wine's Wayland driver, profile-56 as profile-play (47 + GDI overlay + larger audio buffer); battles still slow, rare freeze on unit selection with the overlay",
+    "updated": "2026-11-29",
+    "public_repo": null,
+    "changelog": "CHANGELOG.md"
+  },
+  "gog_products": [
+    {
+      "product_id": "1207658777",
+      "title": "Empire Earth Gold",
+      "gog_build_id": "58180155540805121",
+      "gog_version": "2.0.0.2974",
+      "installer": {
+        "kind": "offline",
+        "gog_installer_build": 78415,
+        "format": "inno-setup",
+        "files": [
+          {
+            "name": "setup_empire_earth_gold_2.0.0.2974_gog_v3_(78415).exe",
+            "bytes": 667424136,
+            "sha256": "65758cb47fc9f8073fbc66ecc71dbd8f7ee573787100ee14c5e8a1f00acfd0da"
+          }
+        ]
+      },
+      "main_exe": "Empire Earth/Empire Earth.exe"
+    }
+  ],
+  "targets": [
+    {
+      "device": "pi4",
+      "ram_gb": 4,
+      "resolution": "800x600, scaled to the display by the compositor (Wine Wayland driver)",
+      "config": "default setup (config/profile-play.env)",
+      "fps": {
+        "typical": 33,
+        "low": 9,
+        "scene": "small random-map skirmish 47 (mouse still) / 33 (mouse moving); large scenario (Deus Vult) start view 26 / 19, units selected 18 with the GDI overlay (14 without); large battle about 9"
+      },
+      "tested": [],
+      "rating": null,
+      "result": "Human play sessions on the development Pi (profiles 54 and 56): random maps and the Deus Vult scenario play, sound without crackling, clean exit; one freeze on unit selection in five sessions (overlay). Measured with the workshop's present-probe (game frames per second), profiles 45-47 and 98.",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi4-eeg.env"
+    }
+  ],
+  "notes": {
+    "summary": "Empire Earth Gold Edition (base game) on a private Hangover 11.16 + FEX with five Wine files rebuilt from source with this project's patch (faster DirectDraw/Direct3D paths, Wayland driver fix), full screen on Wine's Wayland driver. Preliminary: skirmishes run well, large battles are slow.",
+    "known_issues": [
+      "Rare freeze when selecting units with the default GDI overlay (seen once in five sessions); use play.sh --no-overlay (the 'no overlay' shortcut) if it happens.",
+      "Large battles run at about 9 FPS on a Pi 4.",
+      "The game crashes in its own code on exit; the setup makes Wine end it quietly (no dialog, nothing lost).",
+      "Only the base game is started; The Art of Conquest is unpacked but untested.",
+      "Needs the Wayland desktop (labwc); X11 sessions are not supported by play.sh."
+    ],
+    "tips": [
+      "The setup builds five Wine files from source: run it in tmux; about 15 minutes on a Pi 4.",
+      "Video settings are preset to 32-bit colour, 800x600 and the Direct3D renderer; the hardware T&L renderer is about seven times slower."
+    ]
+  },
+  "requirements": {
+    "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+    "disk_gb": 10,
+    "tested_on": "Raspberry Pi 4 Model B Rev 1.5 (4 GB), Debian 13 trixie, Hangover 11.16",
+    "setup_time": "about 15 minutes on a Pi 4 (the Wine build about 10), plus apt installs on a new Pi"
+  },
+  "stack": {
+    "track": "hangover",
+    "wine": "Hangover 11.16, private copy in <home>/hangover (unpacked from the official release by setup.sh), with five files rebuilt from Hangover's Wine source (tag hangover-11.16) and patches/wine-hangover-11.16-eeg.patch: aarch64 opengl32.so and winewayland.so (gcc), i386 wined3d.dll, ddraw.dll and opengl32.dll (llvm-mingw 20261117); Microsoft DirectMusic DLLs in the prefix (winetricks)",
+    "emulator": "FEX (hangover-libwow64fex 11.16)",
+    "renderer": "Wine ddraw -> WineD3D -> OpenGL (V3D), Wine Wayland driver, compositor scales 800x600 to the display"
+  },
+  "depends_on": [
+    {
+      "project": "system",
+      "path": "/usr (hangover-wine 11.16, wowbox64, libwow64fex)",
+      "what": "Hangover 11.16 packages (Track A), shared, unchanged; copied to ~/eeg/hangover/usr, where aarch64-unix/opengl32.so is replaced by an own build (patches/wow64-gl-shadow.patch)"
+    },
+    {
+      "project": "system",
+      "path": "apt: clang, lld (19)",
+      "what": "PE compiler/linker needed by Wine's configure on aarch64, for building opengl32.so (experiment 27)"
+    },
+    {
+      "project": "medieval-total-war",
+      "path": "~/mtw/box64, ~/mtw/wine-x64-9.17",
+      "what": "Box64 0.4.5 and Wine 9.17 x86-64 WoW64, run read-only (Track B experiments 19-20)"
+    },
+    {
+      "project": "system",
+      "path": "apt: llvm-19, libxkbcommon-dev, libxkbregistry-dev, winetricks, cabextract",
+      "what": "llvm-dlltool for the i386 build tree, headers for the own winewayland.so, winetricks for the DirectMusic DLLs (experiments 43, 50, 61)"
+    },
+    {
+      "project": "download",
+      "path": "~/eeg/tools/llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64",
+      "what": "llvm-mingw (clang 23.1.6) from its GitHub releases, to build the i386 wined3d.dll and ddraw.dll (experiment 44)"
+    },
+    {
+      "project": "medieval-total-war",
+      "path": "~/mtw/mesa-patched",
+      "what": "Private Mesa 26.2.6 with mesa-v3d-busy-range.patch, loaded read-only through four environment variables (profile-42, experiment 79)"
+    }
+  ],
+  "provides": [],
+  "entry_points": {
+    "setup": "scripts/pi/setup.sh",
+    "setup_interface": 1,
+    "setup_options": [],
+    "play": "scripts/pi/play.sh",
+    "play_options": [
+      {
+        "option": "--fps",
+        "label": "FPS counter",
+        "help": "Mesa's frame-rate counter in the top left corner"
+      },
+      {
+        "option": "--no-overlay",
+        "label": "No GDI overlay",
+        "help": "slower with units selected, but without the overlay's rare freeze on unit selection"
+      }
+    ],
+    "uninstall": "scripts/pi/uninstall.sh",
+    "desktop": [
+      "config/desktop/empire-earth.desktop",
+      "config/desktop/empire-earth-no-overlay.desktop"
+    ]
+  }
+}

@@ -17,6 +17,7 @@ repository [General_Pi_Workshop](https://github.com/KidKlatt/General_Pi_Workshop
 | [games/sudden-strike-resource-war](games/sudden-strike-resource-war/) | Sudden Strike: Resource War | `1707288232` | 1.3.1 | playable, Phase 4/5 (split from Sudden Strike 2) |
 | [games/civilization-3](games/civilization-3/) | Sid Meier's Civilization III Complete | `1471405734` | 0.12.2 | playable (setup.sh, widescreen) |
 | [games/age-of-empires-gold](games/age-of-empires-gold/) | Age of Empires: Gold Edition | CD ISO (`AOE.ISO`) | 0.2.0 | playable, Phase 5 (smooth; true 1280x720 via UPatch HD) |
+| [games/empire-earth-gold](games/empire-earth-gold/) | Empire Earth Gold Edition | `1207658777` | 0.1.0 | in progress, Phase 4 (preliminary; battles slow) |
 
 The machine-readable version of this table is [catalog.json](catalog.json), generated from each
 game's `game.json` by `python tools/build-catalog.py` (run `--check` before merging).

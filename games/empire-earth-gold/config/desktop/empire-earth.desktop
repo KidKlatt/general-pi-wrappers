@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Empire Earth
+Comment=Play Empire Earth Gold Edition (Hangover Wine)
+Exec=@GAME_HOME@/scripts/pi/play.sh
+Icon=applications-games
+Terminal=false
+Categories=Game;StrategyGame;
