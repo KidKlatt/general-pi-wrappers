@@ -3,6 +3,28 @@
 Versions are the wrapper's own (`game.json` → `wrapper.version`). Each entry names the GOG
 build it was tested against.
 
+## 0.9.0 — 2026-12-01 (beta)
+
+First version meant for others to try; status `playable`. GOG offline installer 2.0.0.2974,
+build `78415`.
+
+- Fixed: `setup.sh` now installs `libc6-dev` and `python3` by name. With apt's recommended
+  packages off, nothing in the old list pulled in the C library headers, so the Wine build would
+  have failed on a Pi that did not already have them. Found with a read-only check: apt's own
+  resolution of the list on an empty package database against every system header and library the
+  native part of the build reads.
+- Performance record from real play: 46 minutes in game, mean and median 25 FPS (5th percentile
+  17, 95th 35), no freeze; the player judged it playable on a Pi 4 (`rating`).
+- `depends_on` emptied: it listed builds from dropped experiments that the wrapper does not use.
+- No change to the Wine patch, the settings or the launcher since 0.1.0.
+- Release test: this folder's `setup.sh` into an empty game home on the development Pi 4 (exit 0,
+  about 17 minutes; apt packages already present there, so installing them on a new Pi is still
+  untested), then its `play.sh`: main menu, a random map, the town center selected (unit panel
+  drawn through the overlay), a save over a copied test save, two loads in a row, and a quit
+  through the game's menus. No page fault, no lock wait, no Wine process left. Driven with a
+  virtual mouse; sound was not checked in this run, and `--no-overlay` and the shortcuts were not
+  run.
+
 ## 0.1.0 — 2026-11-29 (preliminary)
 
 First published version, status `in-progress`. GOG offline installer 2.0.0.2974, build `78415`.

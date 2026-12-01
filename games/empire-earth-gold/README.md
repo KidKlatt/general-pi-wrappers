@@ -1,13 +1,16 @@
 # Empire Earth Gold Edition on a Raspberry Pi
 
-**Preliminary wrapper (0.1.0, in progress).** Play **Empire Earth Gold Edition** (the GOG release,
+**Beta (0.9.0).** Play **Empire Earth Gold Edition** (the GOG release,
 2001, 32-bit x86, DirectDraw/Direct3D) on a Raspberry Pi 4 through Hangover 11.16 (Wine for ARM
 with the FEX x86 emulator). **You need your own copy of the game**; this folder holds only the
 setup scripts, configuration and a patch for Wine. The game files are not modified.
 
-On a Pi 4 it runs full screen (800x600, scaled to the display): small skirmishes at about 33-47
-FPS, the start of a large scenario at 19-26, large battles still at about 9. See
-[known issues](docs/NEW-PI-SETUP.md#known-issues) before you play.
+It is playable on a Pi 4, full screen (800x600, scaled to the display). In 46 minutes of real
+play the game ran at 25 FPS on average (5 % of the time below 17, 5 % above 35). Benchmarks: a
+small skirmish at its start 33-47 FPS, the start of a large scenario 19-26. **Large battles are
+still slow, about 9 FPS**, and there is a rare freeze when selecting units, with a switch that
+avoids it. See [known issues](docs/NEW-PI-SETUP.md#known-issues) before you play. A Pi 5 should
+be faster, but nobody has tried it.
 
 ## Quick start
 
@@ -36,6 +39,6 @@ or redistribute anything;** see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
 ## How it was made
 
-Worked out by coding agents in about 100 measured experiments in the General_Pi_Workshop
+Worked out by coding agents, with a person play-testing, in about 100 measured experiments in the General_Pi_Workshop
 (`projects/empire-earth-gold/`): traces and profiles first, then one Wine change at a time, each
 behind an environment variable.

@@ -1,8 +1,8 @@
 # Setting up Empire Earth Gold Edition on a Raspberry Pi
 
-**Preliminary (wrapper 0.1.0).** The setup is the one the working Pi 4 uses, but the game is
-still being tuned: battles are slow (about 9 FPS in a large battle), and there is a rare freeze
-when you select units (see [Known issues](#known-issues)).
+**Beta (wrapper 0.9.0).** The setup is the one the working Pi 4 uses. The game is playable
+there, but large battles are slow (about 9 FPS) and there is a rare freeze when you select units
+(see [Known issues](#known-issues)).
 
 One script, [`scripts/pi/setup.sh`](../scripts/pi/setup.sh), sets up:
 
@@ -23,7 +23,7 @@ Budget about 15 minutes on a Pi 4 (the Wine build about 10), plus the apt instal
 
 | | |
 |---|---|
-| Pi | Raspberry Pi 4 (tested, 4 GB). A Pi 5 has never been tried. |
+| Pi | Raspberry Pi 4 (tested, 4 GB). A Pi 5 has never been tried; it needs the 4 KB-page kernel (the script says how). |
 | OS | 64-bit Raspberry Pi OS (or Debian) **13 "trixie"** with the normal desktop. Hangover's package is built for trixie; the script refuses anything else. |
 | Display | A monitor and the desktop logged in. The game runs on **Wine's Wayland driver**, so it needs the Wayland desktop (labwc, the Raspberry Pi OS default). |
 | Disk | 10 GB free in your home folder (about 7 GB stay used; the build tree, about 1 GB, can be deleted afterwards). |
@@ -72,20 +72,26 @@ Budget about 15 minutes on a Pi 4 (the Wine build about 10), plus the apt instal
 
 ## apt packages the setup installs (only those missing)
 
-`innoextract tmux curl ca-certificates xz-utils patch git winetricks cabextract gcc make flex
-bison pkg-config binutils libx11-dev libegl-dev libgl-dev libwayland-dev libxkbcommon-dev
+`innoextract tmux curl ca-certificates xz-utils patch git winetricks cabextract python3 gcc
+libc6-dev make flex bison pkg-config binutils libx11-dev libegl-dev libgl-dev libwayland-dev libxkbcommon-dev
 libxkbregistry-dev`, plus the runtime libraries Hangover's Wine package depends on. The
 uninstaller leaves them (other programs may use them); remove them with apt yourself if you want.
+On a Pi that is behind on updates, installing `libc6-dev` can require a newer `libc6`; the setup
+then stops and lists it, and you decide (`--allow-upgrades`, or update the Pi yourself first).
 
 ## Known issues
 
 - **Rare freeze when selecting units** with the default settings (the GDI overlay; seen once in
-  five play sessions on the development Pi, cause not found yet). Close it with
-  `~/eeg/hangover/usr/bin/wineserver -k` (with `WINEPREFIX=~/eeg/prefixes/hangover`) and use
-  `play.sh --no-overlay` (the "no overlay" shortcut).
-- **Large battles are slow** (about 9 FPS on a Pi 4). Small skirmishes run at 30-45 FPS.
+  six play sessions on the development Pi, cause not found yet). Save often. To close a frozen
+  game, run this on the Pi, then use `play.sh --no-overlay` (the "no overlay" shortcut):
+
+  ```bash
+  WINEPREFIX=~/eeg/prefixes/hangover ~/eeg/hangover/usr/bin/wineserver -k
+  ```
+- **Large battles are slow** (about 9 FPS on a Pi 4). In 46 minutes of ordinary play the average
+  was 25 FPS.
 - **The game crashes in its own code when you quit.** The setup makes Wine end it quietly; you
-  see nothing, and nothing is lost.
+  see nothing. Save before you quit, as in any game.
 - Only the base game was tested. *The Art of Conquest* (`EE-AOC.exe`) is unpacked too, but
   `play.sh` does not start it.
 

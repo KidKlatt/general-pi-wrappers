@@ -96,14 +96,14 @@
       "short_id": "eeg",
       "title": "Empire Earth Gold Edition",
       "path": "games/empire-earth-gold",
-      "wrapper_version": "0.1.0",
-      "tag": "empire-earth-gold/v0.1.0",
-      "status": "in-progress",
+      "wrapper_version": "0.9.0",
+      "tag": "empire-earth-gold/v0.9.0",
+      "status": "playable",
       "min_manager_version": "0.2.0",
       "setup_interface": 1,
       "uninstall": true,
-      "summary": "Empire Earth Gold Edition (base game) on a private Hangover 11.16 + FEX with five Wine files rebuilt from source with this project's patch (faster DirectDraw/Direct3D paths, Wayland driver fix), full screen on Wine's Wayland driver. Preliminary: skirmishes run well, large battles are slow.",
-      "known_issues": 5,
+      "summary": "Beta. Empire Earth Gold Edition (base game) on a private Hangover 11.16 + FEX with five Wine files rebuilt from source with this project's patch (faster DirectDraw/Direct3D paths, Wayland driver fix), full screen on Wine's Wayland driver. Playable on a Pi 4; large battles are slow.",
+      "known_issues": 6,
       "requirements": {
         "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
         "disk_gb": 10,
@@ -115,9 +115,9 @@
           "device": "pi4",
           "ram_gb": 4,
           "config": "default setup (config/profile-play.env)",
-          "fps_typical": 33,
+          "fps_typical": 25,
           "fps_low": 9,
-          "rating": null
+          "rating": "playable"
         }
       ],
       "products": [

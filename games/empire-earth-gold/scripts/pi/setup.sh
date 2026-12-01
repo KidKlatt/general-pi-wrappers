@@ -71,8 +71,10 @@ LLVM_MINGW_URL="https://github.com/mstorsjo/llvm-mingw/releases/download/2026111
 LLVM_MINGW_SHA=6d9442ead9ace3b3e4c3389bfef69f93f873305e0705e6cc60978ac895320872
 # GOG offline installer 2.0.0.2974 (78415). Another GOG build may also work; the script only warns.
 GOG_EXE_SHA=65758cb47fc9f8073fbc66ecc71dbd8f7ee573787100ee14c5e8a1f00acfd0da
-APT_PKGS=(innoextract tmux curl ca-certificates xz-utils patch git winetricks cabextract
-  gcc make flex bison pkg-config binutils
+# libc6-dev is listed by name: apt installs without recommended packages here, and gcc only
+# recommends it. python3 writes installed.json.
+APT_PKGS=(innoextract tmux curl ca-certificates xz-utils patch git winetricks cabextract python3
+  gcc libc6-dev make flex bison pkg-config binutils
   libx11-dev libegl-dev libgl-dev libwayland-dev libxkbcommon-dev libxkbregistry-dev)
 # The five files this project rebuilds: build-tree path and place in the Hangover copy.
 BUILT=(

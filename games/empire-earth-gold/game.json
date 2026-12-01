@@ -4,10 +4,10 @@
   "short_id": "eeg",
   "title": "Empire Earth Gold Edition",
   "wrapper": {
-    "version": "0.1.0",
-    "status": "in-progress",
-    "phase": "4 - Speed (preliminary wrapper 0.1.0): full screen on Wine's Wayland driver, profile-56 as profile-play (47 + GDI overlay + larger audio buffer); battles still slow, rare freeze on unit selection with the overlay",
-    "updated": "2026-11-29",
+    "version": "0.9.0",
+    "status": "playable",
+    "phase": "Beta: playable on a Pi 4 (full screen on Wine's Wayland driver); large battles still slow, rare freeze on unit selection with the default GDI overlay",
+    "updated": "2026-12-01",
     "public_repo": null,
     "changelog": "CHANGELOG.md"
   },
@@ -39,26 +39,35 @@
       "resolution": "800x600, scaled to the display by the compositor (Wine Wayland driver)",
       "config": "default setup (config/profile-play.env)",
       "fps": {
-        "typical": 33,
+        "typical": 25,
         "low": 9,
-        "scene": "small random-map skirmish 47 (mouse still) / 33 (mouse moving); large scenario (Deus Vult) start view 26 / 19, units selected 18 with the GDI overlay (14 without); large battle about 9"
+        "scene": "46 minutes of a person's play: mean and median 25, 5th percentile 17, 95th percentile 35. Benchmarks: small random-map skirmish at its start 47 (mouse still) / 33 (mouse moving); large scenario (Deus Vult) start view 26 / 19, units selected 18; large battle about 9"
       },
-      "tested": [],
-      "rating": null,
-      "result": "Human play sessions on the development Pi (profiles 54 and 56): random maps and the Deus Vult scenario play, sound without crackling, clean exit; one freeze on unit selection in five sessions (overlay). Measured with the workshop's present-probe (game frames per second), profiles 45-47 and 98.",
+      "tested": [
+        "menus",
+        "random map",
+        "large scenario",
+        "unit selection",
+        "save/load",
+        "sound",
+        "quit from the game menu"
+      ],
+      "rating": "playable",
+      "result": "Beta. A person played about 47 minutes with the shipped knobs on the development Pi (workshop profile-56): game frames per second (counted at ddraw Flip) mean 25, no freeze, and judged the game playable on a Pi 4. One earlier freeze on unit selection in six play sessions with the GDI overlay. Benchmarks measured with the workshop's present-probe, profiles 45-47 and experiment 98.",
       "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland",
       "profile": "config/profile-play.env",
       "device_file": "config/pi4-eeg.env"
     }
   ],
   "notes": {
-    "summary": "Empire Earth Gold Edition (base game) on a private Hangover 11.16 + FEX with five Wine files rebuilt from source with this project's patch (faster DirectDraw/Direct3D paths, Wayland driver fix), full screen on Wine's Wayland driver. Preliminary: skirmishes run well, large battles are slow.",
+    "summary": "Beta. Empire Earth Gold Edition (base game) on a private Hangover 11.16 + FEX with five Wine files rebuilt from source with this project's patch (faster DirectDraw/Direct3D paths, Wayland driver fix), full screen on Wine's Wayland driver. Playable on a Pi 4; large battles are slow.",
     "known_issues": [
-      "Rare freeze when selecting units with the default GDI overlay (seen once in five sessions); use play.sh --no-overlay (the 'no overlay' shortcut) if it happens.",
+      "Rare freeze when selecting units with the default GDI overlay (once in six play sessions); use play.sh --no-overlay (the 'no overlay' shortcut) if it happens.",
       "Large battles run at about 9 FPS on a Pi 4.",
-      "The game crashes in its own code on exit; the setup makes Wine end it quietly (no dialog, nothing lost).",
+      "The game crashes in its own code on exit; the setup makes Wine end it quietly (no dialog).",
       "Only the base game is started; The Art of Conquest is unpacked but untested.",
-      "Needs the Wayland desktop (labwc); X11 sessions are not supported by play.sh."
+      "Needs the Wayland desktop (labwc); X11 sessions are not supported by play.sh.",
+      "Only tested on a Pi 4 (4 GB). A Pi 5 has not been tried."
     ],
     "tips": [
       "The setup builds five Wine files from source: run it in tmux; about 15 minutes on a Pi 4.",
@@ -77,38 +86,7 @@
     "emulator": "FEX (hangover-libwow64fex 11.16)",
     "renderer": "Wine ddraw -> WineD3D -> OpenGL (V3D), Wine Wayland driver, compositor scales 800x600 to the display"
   },
-  "depends_on": [
-    {
-      "project": "system",
-      "path": "/usr (hangover-wine 11.16, wowbox64, libwow64fex)",
-      "what": "Hangover 11.16 packages (Track A), shared, unchanged; copied to ~/eeg/hangover/usr, where aarch64-unix/opengl32.so is replaced by an own build (patches/wow64-gl-shadow.patch)"
-    },
-    {
-      "project": "system",
-      "path": "apt: clang, lld (19)",
-      "what": "PE compiler/linker needed by Wine's configure on aarch64, for building opengl32.so (experiment 27)"
-    },
-    {
-      "project": "medieval-total-war",
-      "path": "~/mtw/box64, ~/mtw/wine-x64-9.17",
-      "what": "Box64 0.4.5 and Wine 9.17 x86-64 WoW64, run read-only (Track B experiments 19-20)"
-    },
-    {
-      "project": "system",
-      "path": "apt: llvm-19, libxkbcommon-dev, libxkbregistry-dev, winetricks, cabextract",
-      "what": "llvm-dlltool for the i386 build tree, headers for the own winewayland.so, winetricks for the DirectMusic DLLs (experiments 43, 50, 61)"
-    },
-    {
-      "project": "download",
-      "path": "~/eeg/tools/llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64",
-      "what": "llvm-mingw (clang 23.1.6) from its GitHub releases, to build the i386 wined3d.dll and ddraw.dll (experiment 44)"
-    },
-    {
-      "project": "medieval-total-war",
-      "path": "~/mtw/mesa-patched",
-      "what": "Private Mesa 26.2.6 with mesa-v3d-busy-range.patch, loaded read-only through four environment variables (profile-42, experiment 79)"
-    }
-  ],
+  "depends_on": [],
   "provides": [],
   "entry_points": {
     "setup": "scripts/pi/setup.sh",
