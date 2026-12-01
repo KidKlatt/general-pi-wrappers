@@ -1,0 +1,2254 @@
+diff --git a/dlls/ddraw/ddraw_private.h b/dlls/ddraw/ddraw_private.h
+index 7baf43a..5548423 100644
+--- a/dlls/ddraw/ddraw_private.h
++++ b/dlls/ddraw/ddraw_private.h
+@@ -181,6 +181,12 @@ struct ddraw_surface
+     struct ddraw *ddraw;
+     unsigned int texture_location;
+     struct wined3d_texture *wined3d_texture;
++    /* WINE_DDRAW_GDI_OVERLAY: GDI drawing on a 3D render target through a DIB and a keyed blit. */
++    struct ddraw_gdi_overlay *gdi_overlay;
++    /* WINE_DDRAW_SYSMEM_SHADOW: ddraw copy of a small system-memory surface. */
++    BYTE *shadow;
++    unsigned int shadow_pitch;
++    BOOL shadow_valid, shadow_locked, shadow_write, shadow_disabled;
+     struct wined3d_texture *draw_texture;
+     unsigned int sub_resource_idx;
+     struct wined3d_rendertarget_view *wined3d_rtv;
+@@ -233,6 +239,20 @@ struct ddraw_texture
+ HRESULT ddraw_surface_create(struct ddraw *ddraw, const DDSURFACEDESC2 *surface_desc,
+         struct ddraw_surface **surface, IUnknown *outer_unknown, unsigned int version);
+ struct wined3d_rendertarget_view *ddraw_surface_get_rendertarget_view(struct ddraw_surface *surface);
++/* WINE_DDRAW_STATS: per-second counters of what the application does. */
++enum ddraw_stat
++{
++    DDRAW_STAT_FLIP,
++    DDRAW_STAT_FLIP_NOVSYNC,
++    DDRAW_STAT_ENDSCENE,
++    DDRAW_STAT_DRAW,
++    DDRAW_STAT_PRESENT,
++    DDRAW_STAT_FRONT,
++    DDRAW_STAT_FRONT_FULL,
++    DDRAW_STAT_COUNT,
++};
++void ddraw_stats_count(enum ddraw_stat what);
++
+ HRESULT ddraw_surface_update_frontbuffer(struct ddraw_surface *surface,
+         const RECT *rect, BOOL read, unsigned int swap_interval);
+ 
+@@ -595,8 +615,15 @@ struct d3d_vertex_buffer
+     BOOL                 dynamic;
+     bool discarded;
+     bool sysmem;
++    /* WINE_DDRAW_SYSMEM_VB: heap copy of a sysmem buffer, newer than the wined3d buffer when
++     * sysmem_dirty is set. */
++    BYTE *sysmem_data;
++    bool sysmem_dirty;
+ };
+ 
++void d3d_vertex_buffer_sync_to_wined3d(struct d3d_vertex_buffer *buffer);
++void d3d_vertex_buffer_sync_from_wined3d(struct d3d_vertex_buffer *buffer);
++
+ HRESULT d3d_vertex_buffer_create(struct d3d_vertex_buffer **buffer, struct ddraw *ddraw,
+         D3DVERTEXBUFFERDESC *desc);
+ struct d3d_vertex_buffer *unsafe_impl_from_IDirect3DVertexBuffer(IDirect3DVertexBuffer *iface);
+@@ -676,11 +703,15 @@ static inline struct wined3d_texture *ddraw_surface_get_default_texture(struct d
+         if (flags & DDRAW_SURFACE_WRITE)
+             surface->texture_location = DDRAW_SURFACE_LOCATION_DEFAULT;
+     }
++    if (flags & DDRAW_SURFACE_WRITE)
++        surface->shadow_valid = FALSE;
+     return surface->wined3d_texture;
+ }
+ 
+ static inline struct wined3d_texture *ddraw_surface_get_draw_texture(struct ddraw_surface *surface, unsigned int flags)
+ {
++    if (flags & DDRAW_SURFACE_WRITE)
++        surface->shadow_valid = FALSE;
+     if (!surface->draw_texture)
+         return surface->wined3d_texture;
+ 
+diff --git a/dlls/ddraw/device.c b/dlls/ddraw/device.c
+index 44f9973..153df49 100644
+--- a/dlls/ddraw/device.c
++++ b/dlls/ddraw/device.c
+@@ -1582,6 +1582,7 @@ static HRESULT d3d_device7_EndScene(IDirect3DDevice7 *iface)
+     TRACE("iface %p.\n", iface);
+ 
+     wined3d_mutex_lock();
++    ddraw_stats_count(DDRAW_STAT_ENDSCENE);
+     hr = wined3d_device_end_scene(device->wined3d_device);
+     wined3d_mutex_unlock();
+ 
+@@ -3500,6 +3501,7 @@ static HRESULT d3d_device7_DrawPrimitive(IDirect3DDevice7 *iface,
+     wined3d_device_context_set_primitive_type(device->immediate_context,
+             wined3d_primitive_type_from_ddraw(primitive_type), 0);
+     d3d_device_apply_state(device, FALSE);
++    ddraw_stats_count(DDRAW_STAT_DRAW);
+     wined3d_device_context_draw(device->immediate_context, vb_pos / stride, vertex_count, 0, 0);
+ 
+ done:
+@@ -3652,6 +3654,7 @@ static HRESULT d3d_device7_DrawIndexedPrimitive(IDirect3DDevice7 *iface,
+     wined3d_device_context_set_primitive_type(device->immediate_context,
+             wined3d_primitive_type_from_ddraw(primitive_type), 0);
+     d3d_device_apply_state(device, FALSE);
++    ddraw_stats_count(DDRAW_STAT_DRAW);
+     wined3d_device_context_draw_indexed(device->immediate_context, (int)(vb_pos / stride) - min_index,
+             ib_pos / sizeof(*indices), index_count, 0, 0);
+ 
+@@ -3963,6 +3966,7 @@ static HRESULT d3d_device7_DrawPrimitiveStrided(IDirect3DDevice7 *iface, D3DPRIM
+     wined3d_device_context_set_primitive_type(device->immediate_context,
+             wined3d_primitive_type_from_ddraw(primitive_type), 0);
+     d3d_device_apply_state(device, FALSE);
++    ddraw_stats_count(DDRAW_STAT_DRAW);
+     wined3d_device_context_draw(device->immediate_context, vb_pos / dst_stride, vertex_count, 0, 0);
+ 
+ done:
+@@ -4068,6 +4072,7 @@ static HRESULT d3d_device7_DrawIndexedPrimitiveStrided(IDirect3DDevice7 *iface,
+     wined3d_device_context_set_primitive_type(device->immediate_context,
+             wined3d_primitive_type_from_ddraw(primitive_type), 0);
+     d3d_device_apply_state(device, FALSE);
++    ddraw_stats_count(DDRAW_STAT_DRAW);
+     wined3d_device_context_draw_indexed(device->immediate_context,
+             vb_pos / vtx_dst_stride, ib_pos / sizeof(WORD), index_count, 0, 0);
+ 
+@@ -4163,6 +4168,9 @@ static HRESULT d3d_device7_DrawPrimitiveVB(IDirect3DDevice7 *iface, D3DPRIMITIVE
+     if (vb_impl->sysmem)
+     {
+         TRACE("Drawing from D3DVBCAPS_SYSTEMMEMORY vertex buffer, forwarding to DrawPrimitive().\n");
++        if (vb_impl->sysmem_data)
++            return d3d_device7_DrawPrimitive(iface, primitive_type, vb_impl->fvf,
++                    vb_impl->sysmem_data + start_vertex * stride, vertex_count, flags);
+         wined3d_mutex_lock();
+         wined3d_resource = wined3d_buffer_get_resource(vb_impl->wined3d_buffer);
+         wined3d_box.left = start_vertex * stride;
+@@ -4194,6 +4202,7 @@ static HRESULT d3d_device7_DrawPrimitiveVB(IDirect3DDevice7 *iface, D3DPRIMITIVE
+     wined3d_device_context_set_primitive_type(device->immediate_context,
+             wined3d_primitive_type_from_ddraw(primitive_type), 0);
+     d3d_device_apply_state(device, FALSE);
++    ddraw_stats_count(DDRAW_STAT_DRAW);
+     wined3d_device_context_draw(device->immediate_context, start_vertex, vertex_count, 0, 0);
+ 
+     wined3d_mutex_unlock();
+@@ -4280,6 +4289,9 @@ static HRESULT d3d_device7_DrawIndexedPrimitiveVB(IDirect3DDevice7 *iface,
+     if (vb_impl->sysmem)
+     {
+         TRACE("Drawing from D3DVBCAPS_SYSTEMMEMORY vertex buffer, forwarding to DrawIndexedPrimitive().\n");
++        if (vb_impl->sysmem_data)
++            return d3d_device7_DrawIndexedPrimitive(iface, primitive_type, vb_impl->fvf,
++                    vb_impl->sysmem_data + start_vertex * stride, vertex_count, indices, index_count, flags);
+         wined3d_mutex_lock();
+         wined3d_box.left = start_vertex * stride;
+         wined3d_box.right = wined3d_box.left + vertex_count * stride;
+@@ -4330,6 +4342,7 @@ static HRESULT d3d_device7_DrawIndexedPrimitiveVB(IDirect3DDevice7 *iface,
+     wined3d_device_context_set_primitive_type(device->immediate_context,
+             wined3d_primitive_type_from_ddraw(primitive_type), 0);
+     d3d_device_apply_state(device, FALSE);
++    ddraw_stats_count(DDRAW_STAT_DRAW);
+     wined3d_device_context_draw_indexed(device->immediate_context, start_vertex,
+             ib_pos / sizeof(WORD), index_count, 0, 0);
+ 
+diff --git a/dlls/ddraw/surface.c b/dlls/ddraw/surface.c
+index 1b351e7..438994d 100644
+--- a/dlls/ddraw/surface.c
++++ b/dlls/ddraw/surface.c
+@@ -70,6 +70,101 @@ static BOOL ddraw_gdi_is_front(struct ddraw *ddraw)
+  * applications from drawing to the screen while we've locked the frontbuffer.
+  * We'd like to do this in wined3d instead, but for that to work wined3d needs
+  * to support windowless rendering first. */
++static struct
++{
++    int enabled; /* 0 unknown, 1 on, -1 off */
++    DWORD start, last_flip, gap_min, gap_max;
++    unsigned int n[DDRAW_STAT_COUNT];
++} ddraw_stats;
++
++void ddraw_stats_count(enum ddraw_stat what)
++{
++    DWORD now;
++
++    if (!ddraw_stats.enabled)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_STATS", value, sizeof(value));
++
++        ddraw_stats.enabled = (len && len < sizeof(value) && value[0] != '0') ? 1 : -1;
++    }
++    if (ddraw_stats.enabled < 0)
++        return;
++
++    now = GetTickCount();
++    if (!ddraw_stats.start)
++    {
++        ddraw_stats.start = now;
++        ddraw_stats.gap_min = ~0u;
++    }
++    if (what == DDRAW_STAT_FLIP)
++    {
++        if (ddraw_stats.last_flip)
++        {
++            DWORD gap = now - ddraw_stats.last_flip;
++
++            if (gap < ddraw_stats.gap_min) ddraw_stats.gap_min = gap;
++            if (gap > ddraw_stats.gap_max) ddraw_stats.gap_max = gap;
++        }
++        ddraw_stats.last_flip = now;
++    }
++    ++ddraw_stats.n[what];
++
++    if (now - ddraw_stats.start >= 1000)
++    {
++        ERR("WINE_DDRAW_STATS ms=%lu flips=%u novsync=%u gap_min=%lu gap_max=%lu endscene=%u draws=%u "
++                "present=%u front=%u front_full=%u\n", now - ddraw_stats.start,
++                ddraw_stats.n[DDRAW_STAT_FLIP], ddraw_stats.n[DDRAW_STAT_FLIP_NOVSYNC],
++                ddraw_stats.gap_min == ~0u ? 0 : ddraw_stats.gap_min, ddraw_stats.gap_max,
++                ddraw_stats.n[DDRAW_STAT_ENDSCENE], ddraw_stats.n[DDRAW_STAT_DRAW],
++                ddraw_stats.n[DDRAW_STAT_PRESENT], ddraw_stats.n[DDRAW_STAT_FRONT],
++                ddraw_stats.n[DDRAW_STAT_FRONT_FULL]);
++        memset(ddraw_stats.n, 0, sizeof(ddraw_stats.n));
++        ddraw_stats.start = now;
++        ddraw_stats.gap_min = ~0u;
++        ddraw_stats.gap_max = 0;
++    }
++}
++
++/* WINE_DDRAW_FRONT_PRESENT=1: primary updates are presented, never drawn into the front buffer. */
++static BOOL ddraw_front_present_enabled(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_FRONT_PRESENT", value, sizeof(value));
++
++        enabled = len && len < sizeof(value) && value[0] != '0';
++        if (enabled)
++            ERR("WINE_DDRAW_FRONT_PRESENT: primary updates are presented with swap interval 0.\n");
++    }
++    return enabled;
++}
++
++/* WINE_DDRAW_FRONT_SKIP_MS=N (with WINE_DDRAW_FRONT_PRESENT): a primary update less than N ms after
++ * the last flip is not presented on its own. The application is flipping, and its next flip shows a
++ * complete frame anyway. 0 (default) presents every update. */
++static DWORD ddraw_last_flip_tick;
++
++static DWORD ddraw_front_skip_ms(void)
++{
++    static int value = -1;
++
++    if (value < 0)
++    {
++        char buffer[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_FRONT_SKIP_MS", buffer, sizeof(buffer));
++
++        value = (len && len < sizeof(buffer)) ? atoi(buffer) : 0;
++        if (value < 0) value = 0;
++        if (value)
++            ERR("WINE_DDRAW_FRONT_SKIP_MS: %d.\n", value);
++    }
++    return value;
++}
++
+ HRESULT ddraw_surface_update_frontbuffer(struct ddraw_surface *surface,
+         const RECT *rect, BOOL read, unsigned int swap_interval)
+ {
+@@ -104,6 +199,11 @@ HRESULT ddraw_surface_update_frontbuffer(struct ddraw_surface *surface,
+     if (w <= 0 || h <= 0)
+         return DD_OK;
+ 
++    if (!read)
++        ddraw_stats_count(swap_interval ? DDRAW_STAT_PRESENT
++                : (w == (int)surface->surface_desc.dwWidth && h == (int)surface->surface_desc.dwHeight)
++                ? DDRAW_STAT_FRONT_FULL : DDRAW_STAT_FRONT);
++
+     if (!read && TRACE_ON(fps))
+     {
+         DWORD time = GetTickCount();
+@@ -151,6 +251,24 @@ HRESULT ddraw_surface_update_frontbuffer(struct ddraw_surface *surface,
+         if (read)
+             return DD_OK;
+ 
++        if (swap_interval)
++            ddraw_last_flip_tick = GetTickCount();
++
++        if (!swap_interval && ddraw_front_present_enabled())
++        {
++            if (ddraw_front_skip_ms() && GetTickCount() - ddraw_last_flip_tick < ddraw_front_skip_ms())
++                return DD_OK;
++
++            /* The back buffer is undefined after a swap: always copy the whole primary. */
++            SetRect(&r, 0, 0, surface->surface_desc.dwWidth, surface->surface_desc.dwHeight);
++            dst_texture = wined3d_swapchain_get_back_buffer(ddraw->wined3d_swapchain, 0);
++            if (SUCCEEDED(hr = wined3d_device_context_blt(ddraw->immediate_context, dst_texture, 0, &r,
++                    ddraw_surface_get_any_texture(surface, DDRAW_SURFACE_READ), surface->sub_resource_idx, &r, 0,
++                    NULL, WINED3D_TEXF_POINT)))
++                hr = wined3d_swapchain_present(ddraw->wined3d_swapchain, &r, &r, NULL, 0, 0);
++            return hr;
++        }
++
+         if (swap_interval)
+             dst_texture = wined3d_swapchain_get_back_buffer(ddraw->wined3d_swapchain, 0);
+         else
+@@ -582,6 +700,8 @@ static HRESULT ddraw_surface_set_palette(struct ddraw_surface *surface, IDirectD
+     return DD_OK;
+ }
+ 
++static void ddraw_gdi_overlay_free(struct ddraw_surface *surface);
++
+ static void ddraw_surface_cleanup(struct ddraw_surface *surface)
+ {
+     struct ddraw_surface *surf;
+@@ -589,6 +709,8 @@ static void ddraw_surface_cleanup(struct ddraw_surface *surface)
+ 
+     TRACE("surface %p.\n", surface);
+ 
++    ddraw_gdi_overlay_free(surface);
++
+     /* The refcount test shows that the palette is detached when the surface
+      * is destroyed. */
+     ddraw_surface_set_palette(surface, NULL);
+@@ -1081,6 +1203,124 @@ static HRESULT WINAPI ddraw_surface1_GetAttachedSurface(IDirectDrawSurface *ifac
+  *  DDERR_INVALIDPARAMS if DDSD is NULL
+  *
+  *****************************************************************************/
++static BOOL ddraw_sysmem_shadow_enabled(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_SYSMEM_SHADOW", value, sizeof(value));
++
++        enabled = len && len < sizeof(value) && value[0] == '1';
++        if (enabled)
++            ERR("WINE_DDRAW_SYSMEM_SHADOW: small system memory surfaces locked through a ddraw copy.\n");
++    }
++    return enabled;
++}
++
++static BOOL ddraw_surface_shadow_eligible(struct ddraw_surface *surface)
++{
++    const DDSURFACEDESC2 *desc = &surface->surface_desc;
++    DWORD caps = desc->ddsCaps.dwCaps;
++    struct wined3d_resource_desc rdesc;
++
++    if (surface->shadow_disabled || !ddraw_sysmem_shadow_enabled())
++        return FALSE;
++    if (!(caps & DDSCAPS_SYSTEMMEMORY) || !(caps & DDSCAPS_OFFSCREENPLAIN)
++            || (caps & (DDSCAPS_PRIMARYSURFACE | DDSCAPS_TEXTURE | DDSCAPS_3DDEVICE | DDSCAPS_ZBUFFER
++            | DDSCAPS_MIPMAP | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_OVERLAY)))
++        return FALSE;
++    if ((desc->dwFlags & DDSD_LPSURFACE) || surface->sub_resource_idx)
++        return FALSE;
++    if (!(desc->ddpfPixelFormat.dwFlags & DDPF_RGB) || (desc->ddpfPixelFormat.dwFlags & DDPF_FOURCC)
++            || format_is_paletteindexed(&desc->ddpfPixelFormat)
++            || !desc->ddpfPixelFormat.dwRGBBitCount || (desc->ddpfPixelFormat.dwRGBBitCount & 7))
++        return FALSE;
++    if (!desc->dwWidth || !desc->dwHeight || desc->dwWidth * desc->dwHeight * 4 > 256 * 1024)
++        return FALSE;
++    wined3d_resource_get_desc(wined3d_texture_get_resource(surface->wined3d_texture), &rdesc);
++    if (rdesc.access & WINED3D_RESOURCE_ACCESS_GPU)
++        return FALSE;
++    return TRUE;
++}
++
++/* Returns TRUE if the lock was handled here; *hr is then the result. */
++static BOOL ddraw_surface_shadow_map(struct ddraw_surface *surface, const RECT *rect,
++        unsigned int wined3d_flags, struct wined3d_map_desc *map_desc, HRESULT *hr)
++{
++    unsigned int height = surface->surface_desc.dwHeight;
++    unsigned int bpp = surface->surface_desc.ddpfPixelFormat.dwRGBBitCount / 8;
++
++    if (!ddraw_surface_shadow_eligible(surface))
++        return FALSE;
++
++    if (surface->shadow_locked)
++    {
++        *hr = WINED3DERR_INVALIDCALL;
++        return TRUE;
++    }
++
++    if (!surface->shadow)
++    {
++        unsigned int row_pitch, slice_pitch;
++
++        wined3d_texture_get_pitch(surface->wined3d_texture, 0, &row_pitch, &slice_pitch);
++        if (row_pitch < surface->surface_desc.dwWidth * bpp
++                || !(surface->shadow = calloc(height, row_pitch)))
++            return FALSE;
++        surface->shadow_pitch = row_pitch;
++        surface->shadow_valid = FALSE;
++        ERR("WINE_DDRAW_SYSMEM_SHADOW: copy for surface %p, %lux%u, pitch %u.\n", surface,
++                surface->surface_desc.dwWidth, height, row_pitch);
++    }
++
++    if (!surface->shadow_valid)
++    {
++        struct wined3d_resource *resource;
++        struct wined3d_map_desc src;
++        unsigned int y, row = surface->surface_desc.dwWidth * bpp;
++
++        resource = wined3d_texture_get_resource(ddraw_surface_get_default_texture(surface, DDRAW_SURFACE_READ));
++        if (FAILED(wined3d_resource_map(resource, 0, &src, NULL, WINED3D_MAP_READ)))
++            return FALSE;
++        for (y = 0; y < height; ++y)
++            memcpy(surface->shadow + y * surface->shadow_pitch, (const BYTE *)src.data + y * src.row_pitch, row);
++        wined3d_resource_unmap(resource, 0);
++        surface->shadow_valid = TRUE;
++    }
++
++    surface->shadow_locked = TRUE;
++    surface->shadow_write = !!(wined3d_flags & WINED3D_MAP_WRITE);
++    map_desc->row_pitch = surface->shadow_pitch;
++    map_desc->slice_pitch = surface->shadow_pitch * height;
++    map_desc->data = surface->shadow;
++    if (rect)
++        map_desc->data = surface->shadow + rect->top * surface->shadow_pitch + rect->left * bpp;
++    *hr = WINED3D_OK;
++    return TRUE;
++}
++
++static BOOL ddraw_surface_shadow_unmap(struct ddraw_surface *surface, HRESULT *hr)
++{
++    if (!surface->shadow_locked)
++        return FALSE;
++
++    surface->shadow_locked = FALSE;
++    if (surface->shadow_write)
++    {
++        /* The wined3d texture becomes the newest copy; avoid the WRITE path of
++         * ddraw_surface_get_default_texture(), which would drop the shadow. */
++        if (surface->draw_texture)
++            surface->texture_location = DDRAW_SURFACE_LOCATION_DEFAULT;
++        wined3d_device_context_update_sub_resource(surface->ddraw->immediate_context,
++                wined3d_texture_get_resource(surface->wined3d_texture), 0, NULL, surface->shadow,
++                surface->shadow_pitch, surface->shadow_pitch * surface->surface_desc.dwHeight, 0);
++    }
++    *hr = DD_OK;
++    return TRUE;
++}
++
+ static HRESULT surface_lock(struct ddraw_surface *surface,
+         RECT *rect, DDSURFACEDESC2 *surface_desc, unsigned int surface_desc_size,
+         DWORD flags, HANDLE h)
+@@ -1118,11 +1358,27 @@ static HRESULT surface_lock(struct ddraw_surface *surface,
+         wined3d_box_set(&box, rect->left, rect->top, rect->right, rect->bottom, 0, 1);
+     }
+ 
++    {
++        static int lock_log = -1;
++        if (lock_log < 0)
++        {
++            char value[8];
++            DWORD len = GetEnvironmentVariableA("WINE_DDRAW_LOCK_LOG", value, sizeof(value));
++            lock_log = len && len < sizeof(value) && value[0] == '1';
++        }
++        if (lock_log)
++            ERR("lock %p caps %#lx caps2 %#lx %lux%lu bpp %lu flags %#lx rect %s\n", surface,
++                    surface->surface_desc.ddsCaps.dwCaps, surface->surface_desc.ddsCaps.dwCaps2,
++                    surface->surface_desc.dwWidth, surface->surface_desc.dwHeight,
++                    surface->surface_desc.ddpfPixelFormat.dwRGBBitCount, flags, wine_dbgstr_rect(rect));
++    }
++
+     if (surface->surface_desc.ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)
+         hr = ddraw_surface_update_frontbuffer(surface, rect, TRUE, 0);
+     if (SUCCEEDED(hr))
+     {
+         wined3d_flags = wined3dmapflags_from_ddrawmapflags(flags);
++        if (!ddraw_surface_shadow_map(surface, rect, wined3d_flags, &map_desc, &hr))
+         hr = wined3d_resource_map(wined3d_texture_get_resource
+                 (ddraw_surface_get_default_texture(surface, wined3d_flags & WINED3D_MAP_WRITE ? DDRAW_SURFACE_RW
+                 : DDRAW_SURFACE_READ)), surface->sub_resource_idx, &map_desc, rect ? &box : NULL, wined3d_flags);
+@@ -1302,6 +1558,7 @@ static HRESULT WINAPI DECLSPEC_HOTPATCH ddraw_surface1_Unlock(IDirectDrawSurface
+     TRACE("iface %p, data %p.\n", iface, data);
+ 
+     wined3d_mutex_lock();
++    if (!ddraw_surface_shadow_unmap(surface, &hr))
+     hr = wined3d_resource_unmap(wined3d_texture_get_resource
+             (ddraw_surface_get_default_texture(surface, 0)), surface->sub_resource_idx);
+     if (SUCCEEDED(hr) && surface->surface_desc.ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)
+@@ -1510,6 +1767,12 @@ static HRESULT WINAPI DECLSPEC_HOTPATCH ddraw_surface1_Flip(IDirectDrawSurface *
+             WARN("Ignoring flags %#lx.\n", flags);
+     }
+ 
++    if (dst_impl->surface_desc.ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)
++    {
++        if (flags & DDFLIP_NOVSYNC)
++            ddraw_stats_count(DDRAW_STAT_FLIP_NOVSYNC);
++        ddraw_stats_count(DDRAW_STAT_FLIP);
++    }
+     if (dst_impl->surface_desc.ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)
+         hr = ddraw_surface_update_frontbuffer(dst_impl, NULL, FALSE, ddraw_swap_interval_from_flags(flags));
+     else
+@@ -1568,6 +1831,23 @@ static HRESULT WINAPI DECLSPEC_HOTPATCH ddraw_surface2_Flip(IDirectDrawSurface2
+             src_impl ? &src_impl->IDirectDrawSurface_iface : NULL, flags);
+ }
+ 
++/* WINE_DDRAW_ASYNC_BLT=1: blits and fills are queued without waiting for the CS thread. */
++static BOOL ddraw_async_blt(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_ASYNC_BLT", value, sizeof(value));
++
++        enabled = len && len < sizeof(value) && value[0] == '1';
++        if (enabled)
++            ERR("WINE_DDRAW_ASYNC_BLT: blits do not wait for the command stream.\n");
++    }
++    return enabled;
++}
++
+ static HRESULT ddraw_surface_blt(struct ddraw_surface *dst_surface, const RECT *dst_rect,
+         struct ddraw_surface *src_surface, const RECT *src_rect, DWORD flags, DWORD fill_colour,
+         const struct wined3d_blt_fx *fx, enum wined3d_texture_filter_type filter)
+@@ -1581,7 +1861,7 @@ static HRESULT ddraw_surface_blt(struct ddraw_surface *dst_surface, const RECT *
+         unsigned int location_flags = dst_rect ? DDRAW_SURFACE_RW : DDRAW_SURFACE_WRITE;
+ 
+         wined3d_flags = WINED3DCLEAR_TARGET;
+-        if (!(flags & DDBLT_ASYNC))
++        if (!(flags & DDBLT_ASYNC) && !ddraw_async_blt())
+             wined3d_flags |= WINED3DCLEAR_SYNCHRONOUS;
+ 
+         if (!wined3d_colour_from_ddraw_colour(&dst_surface->surface_desc.ddpfPixelFormat,
+@@ -1602,7 +1882,7 @@ static HRESULT ddraw_surface_blt(struct ddraw_surface *dst_surface, const RECT *
+     if (flags & DDBLT_DEPTHFILL)
+     {
+         wined3d_flags = WINED3DCLEAR_ZBUFFER;
+-        if (!(flags & DDBLT_ASYNC))
++        if (!(flags & DDBLT_ASYNC) && !ddraw_async_blt())
+             wined3d_flags |= WINED3DCLEAR_SYNCHRONOUS;
+ 
+         if (!wined3d_colour_from_ddraw_colour(&dst_surface->surface_desc.ddpfPixelFormat,
+@@ -1622,7 +1902,7 @@ static HRESULT ddraw_surface_blt(struct ddraw_surface *dst_surface, const RECT *
+         return E_NOTIMPL;
+     }
+ 
+-    if (!(flags & DDBLT_ASYNC))
++    if (!(flags & DDBLT_ASYNC) && !ddraw_async_blt())
+         wined3d_flags |= WINED3D_BLT_SYNCHRONOUS;
+ 
+     return wined3d_device_context_blt(ddraw->immediate_context,
+@@ -2511,6 +2791,207 @@ static HRESULT WINAPI ddraw_surface1_AddOverlayDirtyRect(IDirectDrawSurface *ifa
+  *  DDERR_INVALIDPARAMS if hdc is NULL
+  *
+  *****************************************************************************/
++/* WINE_DDRAW_LOCK_LOG=1: one line per GetDC/ReleaseDC (Empire Earth tools, tools/ddraw-dc-log). */
++static void ddraw_dc_log(const char *what, const struct ddraw_surface *surface)
++{
++    static int dc_log = -1;
++
++    if (dc_log < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_LOCK_LOG", value, sizeof(value));
++        dc_log = len && len < sizeof(value) && value[0] == '1';
++    }
++    if (dc_log)
++        ERR("%s %p caps %#lx caps2 %#lx %lux%lu bpp %lu\n", what, surface,
++                surface->surface_desc.ddsCaps.dwCaps, surface->surface_desc.ddsCaps.dwCaps2,
++                surface->surface_desc.dwWidth, surface->surface_desc.dwHeight,
++                surface->surface_desc.ddpfPixelFormat.dwRGBBitCount);
++}
++
++/* WINE_DDRAW_GDI_OVERLAY=1 (Empire Earth tools, tools/ddraw-gdi-overlay): GDI on a 3D render target
++ * draws into a ddraw DIB; ReleaseDC uploads the touched rectangle into a GPU texture and blits it onto
++ * the surface with a source colour key. No CS queue drain, no read-back. Assumes the GDI drawing does
++ * not depend on the surface's existing pixels. */
++#define DDRAW_GDI_OVERLAY_KEY 0x00010203u
++
++struct ddraw_gdi_overlay
++{
++    HDC dc;
++    HBITMAP bitmap, old_bitmap;
++    DWORD *bits;
++    unsigned int width, height;
++    enum wined3d_format_id format;
++    RECT dirty;
++    BOOL active, failed;
++    struct wined3d_texture *texture;
++};
++
++static BOOL ddraw_gdi_overlay_enabled(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_GDI_OVERLAY", value, sizeof(value));
++
++        enabled = len && len < sizeof(value) && value[0] == '1';
++        if (enabled)
++            ERR("WINE_DDRAW_GDI_OVERLAY: GDI on 3D render targets through a keyed overlay blit.\n");
++    }
++    return enabled;
++}
++
++static void ddraw_gdi_overlay_free(struct ddraw_surface *surface)
++{
++    struct ddraw_gdi_overlay *o = surface->gdi_overlay;
++
++    if (!o)
++        return;
++    surface->gdi_overlay = NULL;
++    if (o->dc)
++    {
++        if (o->old_bitmap)
++            SelectObject(o->dc, o->old_bitmap);
++        DeleteDC(o->dc);
++    }
++    if (o->bitmap)
++        DeleteObject(o->bitmap);
++    if (o->texture)
++        wined3d_texture_decref(o->texture);
++    free(o);
++}
++
++static void ddraw_gdi_overlay_fill_key(struct ddraw_gdi_overlay *o, const RECT *r)
++{
++    int x, y;
++
++    for (y = r->top; y < r->bottom; ++y)
++    {
++        DWORD *row = o->bits + y * o->width;
++        for (x = r->left; x < r->right; ++x)
++            row[x] = DDRAW_GDI_OVERLAY_KEY;
++    }
++}
++
++/* Returns TRUE and the overlay DC if GetDC is handled here. */
++static BOOL ddraw_gdi_overlay_get_dc(struct ddraw_surface *surface, HDC *dc)
++{
++    DWORD caps = surface->surface_desc.ddsCaps.dwCaps;
++    struct wined3d_resource_desc rdesc, desc;
++    struct ddraw_gdi_overlay *o;
++    BITMAPINFO bmi;
++    HRESULT hr;
++
++    if (!ddraw_gdi_overlay_enabled())
++        return FALSE;
++    if (!(caps & DDSCAPS_3DDEVICE) || (caps & (DDSCAPS_PRIMARYSURFACE | DDSCAPS_SYSTEMMEMORY | DDSCAPS_TEXTURE))
++            || surface->sub_resource_idx || surface->surface_desc.ddpfPixelFormat.dwRGBBitCount != 32)
++        return FALSE;
++    wined3d_resource_get_desc(wined3d_texture_get_resource(surface->wined3d_texture), &rdesc);
++    if ((rdesc.format != WINED3DFMT_B8G8R8X8_UNORM && rdesc.format != WINED3DFMT_B8G8R8A8_UNORM)
++            || !(rdesc.access & WINED3D_RESOURCE_ACCESS_GPU))
++        return FALSE;
++
++    o = surface->gdi_overlay;
++    if (o && (o->width != rdesc.width || o->height != rdesc.height || o->format != rdesc.format))
++    {
++        ddraw_gdi_overlay_free(surface);
++        o = NULL;
++    }
++    if (o && o->failed)
++        return FALSE;
++
++    if (!o)
++    {
++        if (!(o = calloc(1, sizeof(*o))))
++            return FALSE;
++        surface->gdi_overlay = o;
++        o->width = rdesc.width;
++        o->height = rdesc.height;
++        o->format = rdesc.format;
++
++        memset(&bmi, 0, sizeof(bmi));
++        bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
++        bmi.bmiHeader.biWidth = o->width;
++        bmi.bmiHeader.biHeight = -(LONG)o->height;
++        bmi.bmiHeader.biPlanes = 1;
++        bmi.bmiHeader.biBitCount = 32;
++        bmi.bmiHeader.biCompression = BI_RGB;
++
++        desc = rdesc;
++        desc.multisample_type = WINED3D_MULTISAMPLE_NONE;
++        desc.multisample_quality = 0;
++        desc.usage = 0;
++        desc.bind_flags = WINED3D_BIND_SHADER_RESOURCE;
++        desc.access = WINED3D_RESOURCE_ACCESS_GPU;
++
++        if (!(o->dc = CreateCompatibleDC(NULL))
++                || !(o->bitmap = CreateDIBSection(o->dc, &bmi, DIB_RGB_COLORS, (void **)&o->bits, NULL, 0))
++                || !(o->old_bitmap = SelectObject(o->dc, o->bitmap))
++                || FAILED(hr = wined3d_texture_create(surface->ddraw->wined3d_device, &desc, 1, 1, 0,
++                        NULL, NULL, &ddraw_null_wined3d_parent_ops, &o->texture)))
++        {
++            ERR("WINE_DDRAW_GDI_OVERLAY: setup failed for surface %p, using the normal path.\n", surface);
++            o->failed = TRUE;
++            return FALSE;
++        }
++        SetRect(&o->dirty, 0, 0, o->width, o->height);
++        ERR("WINE_DDRAW_GDI_OVERLAY: overlay for surface %p, %ux%u, format %#x.\n",
++                surface, o->width, o->height, o->format);
++    }
++
++    if (!IsRectEmpty(&o->dirty))
++        ddraw_gdi_overlay_fill_key(o, &o->dirty);
++    SetRectEmpty(&o->dirty);
++    SetBoundsRect(o->dc, NULL, DCB_RESET | DCB_ENABLE);
++    o->active = TRUE;
++    *dc = o->dc;
++    return TRUE;
++}
++
++/* Returns TRUE if ReleaseDC is handled here. */
++static BOOL ddraw_gdi_overlay_release_dc(struct ddraw_surface *surface, HDC dc)
++{
++    struct ddraw_gdi_overlay *o = surface->gdi_overlay;
++    unsigned int pitch, ret;
++    struct wined3d_blt_fx fx;
++    struct wined3d_box box;
++    RECT r, full;
++    HRESULT hr;
++
++    if (!o || !o->active || o->dc != dc)
++        return FALSE;
++    o->active = FALSE;
++
++    GdiFlush();
++    SetRect(&full, 0, 0, o->width, o->height);
++    ret = GetBoundsRect(o->dc, &r, 0);
++    if (!ret)
++        r = full;
++    else if ((ret & DCB_SET) == DCB_RESET)
++        return TRUE; /* nothing drawn (DCB_SET is DCB_RESET | DCB_ACCUMULATE) */
++    if (!IntersectRect(&r, &r, &full))
++        return TRUE;
++    o->dirty = r;
++
++    pitch = o->width * 4;
++    wined3d_box_set(&box, r.left, r.top, r.right, r.bottom, 0, 1);
++    wined3d_device_context_update_sub_resource(surface->ddraw->immediate_context,
++            wined3d_texture_get_resource(o->texture), 0, &box,
++            (const BYTE *)o->bits + r.top * pitch + r.left * 4, pitch, pitch * o->height, 0);
++
++    memset(&fx, 0, sizeof(fx));
++    fx.src_color_key.color_space_low_value = DDRAW_GDI_OVERLAY_KEY;
++    fx.src_color_key.color_space_high_value = DDRAW_GDI_OVERLAY_KEY;
++    if (FAILED(hr = wined3d_device_context_blt(surface->ddraw->immediate_context,
++            ddraw_surface_get_default_texture(surface, DDRAW_SURFACE_RW), surface->sub_resource_idx, &r,
++            o->texture, 0, &r, WINED3D_BLT_SRC_CKEY_OVERRIDE, &fx, WINED3D_TEXF_POINT)))
++        ERR("WINE_DDRAW_GDI_OVERLAY: keyed blit failed, hr %#lx.\n", hr);
++    return TRUE;
++}
++
+ static HRESULT WINAPI ddraw_surface7_GetDC(IDirectDrawSurface7 *iface, HDC *dc)
+ {
+     struct ddraw_surface *surface = impl_from_IDirectDrawSurface7(iface);
+@@ -2526,6 +3007,13 @@ static HRESULT WINAPI ddraw_surface7_GetDC(IDirectDrawSurface7 *iface, HDC *dc)
+         hr = DDERR_DCALREADYCREATED;
+     else if (surface->surface_desc.ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)
+         hr = ddraw_surface_update_frontbuffer(surface, NULL, TRUE, 0);
++    ddraw_dc_log("getdc", surface);
++    if (SUCCEEDED(hr) && ddraw_gdi_overlay_get_dc(surface, dc))
++    {
++        surface->dc = *dc;
++        wined3d_mutex_unlock();
++        return DD_OK;
++    }
+     if (SUCCEEDED(hr))
+         hr = wined3d_texture_get_dc(ddraw_surface_get_default_texture(surface, DDRAW_SURFACE_RW), surface->sub_resource_idx, dc);
+ 
+@@ -2618,11 +3106,18 @@ static HRESULT WINAPI ddraw_surface7_ReleaseDC(IDirectDrawSurface7 *iface, HDC h
+ 
+     TRACE("iface %p, dc %p.\n", iface, hdc);
+ 
++    ddraw_dc_log("releasedc", surface);
++
+     wined3d_mutex_lock();
+     if (!surface->dc)
+     {
+         hr = DDERR_NODC;
+     }
++    else if (surface->dc == hdc && ddraw_gdi_overlay_release_dc(surface, hdc))
++    {
++        surface->dc = NULL;
++        hr = DD_OK;
++    }
+     else if (SUCCEEDED(hr = wined3d_texture_release_dc(ddraw_surface_get_default_texture(surface, 0),
+             surface->sub_resource_idx, hdc)))
+     {
+@@ -4570,7 +5065,7 @@ static HRESULT WINAPI DECLSPEC_HOTPATCH ddraw_surface7_BltFast(IDirectDrawSurfac
+ {
+     struct ddraw_surface *dst_impl = impl_from_IDirectDrawSurface7(iface);
+     struct ddraw_surface *src_impl = unsafe_impl_from_IDirectDrawSurface7(src_surface);
+-    DWORD flags = WINED3D_BLT_SYNCHRONOUS;
++    DWORD flags = ddraw_async_blt() ? 0 : WINED3D_BLT_SYNCHRONOUS;
+     DWORD src_w, src_h, dst_w, dst_h;
+     HRESULT hr = DD_OK;
+     RECT dst_rect, s;
+@@ -4889,6 +5384,12 @@ static HRESULT WINAPI ddraw_surface7_SetSurfaceDesc(IDirectDrawSurface7 *iface,
+             | DDSD_HEIGHT | DDSD_PITCH | DDSD_CAPS;
+     UINT pitch, width, height;
+ 
++    /* Application memory: no ddraw shadow copy (WINE_DDRAW_SYSMEM_SHADOW). */
++    free(surface->shadow);
++    surface->shadow = NULL;
++    surface->shadow_valid = surface->shadow_locked = FALSE;
++    surface->shadow_disabled = TRUE;
++
+     TRACE("iface %p, surface_desc %p, flags %#lx.\n", iface, DDSD, Flags);
+ 
+     if (!DDSD)
+@@ -6201,6 +6702,9 @@ static void STDMETHODCALLTYPE ddraw_surface_wined3d_object_destroyed(void *paren
+ 
+     TRACE("surface %p.\n", surface);
+ 
++    free(surface->shadow);
++    surface->shadow = NULL;
++
+     /* This shouldn't happen, ddraw_surface_release_iface() should prevent the
+      * surface from being destroyed in this case. */
+     if (surface->first_attached != surface)
+diff --git a/dlls/ddraw/vertexbuffer.c b/dlls/ddraw/vertexbuffer.c
+index ccfa0c2..a6c66df 100644
+--- a/dlls/ddraw/vertexbuffer.c
++++ b/dlls/ddraw/vertexbuffer.c
+@@ -21,6 +21,54 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(ddraw);
+ 
++static bool ddraw_sysmem_vb_enabled(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_SYSMEM_VB", value, sizeof(value));
++
++        enabled = len && len < sizeof(value) && value[0] == '1';
++        if (enabled)
++            ERR("WINE_DDRAW_SYSMEM_VB: system memory vertex buffers kept in ddraw.\n");
++    }
++    return enabled;
++}
++
++/* Copy the heap data into the wined3d buffer before wined3d reads it. */
++void d3d_vertex_buffer_sync_to_wined3d(struct d3d_vertex_buffer *buffer)
++{
++    struct wined3d_map_desc map_desc;
++
++    if (!buffer->sysmem_data || !buffer->sysmem_dirty)
++        return;
++    if (SUCCEEDED(wined3d_resource_map(wined3d_buffer_get_resource(buffer->wined3d_buffer),
++            0, &map_desc, NULL, WINED3D_MAP_WRITE)))
++    {
++        memcpy(map_desc.data, buffer->sysmem_data, buffer->size);
++        wined3d_resource_unmap(wined3d_buffer_get_resource(buffer->wined3d_buffer), 0);
++        buffer->sysmem_dirty = false;
++    }
++}
++
++/* Copy the wined3d buffer back into the heap after wined3d wrote it. */
++void d3d_vertex_buffer_sync_from_wined3d(struct d3d_vertex_buffer *buffer)
++{
++    struct wined3d_map_desc map_desc;
++
++    if (!buffer->sysmem_data)
++        return;
++    if (SUCCEEDED(wined3d_resource_map(wined3d_buffer_get_resource(buffer->wined3d_buffer),
++            0, &map_desc, NULL, WINED3D_MAP_READ)))
++    {
++        memcpy(buffer->sysmem_data, map_desc.data, buffer->size);
++        wined3d_resource_unmap(wined3d_buffer_get_resource(buffer->wined3d_buffer), 0);
++        buffer->sysmem_dirty = false;
++    }
++}
++
+ static inline struct d3d_vertex_buffer *impl_from_IDirect3DVertexBuffer7(IDirect3DVertexBuffer7 *iface)
+ {
+     return CONTAINING_RECORD(iface, struct d3d_vertex_buffer, IDirect3DVertexBuffer7_iface);
+@@ -96,6 +144,7 @@ static ULONG WINAPI d3d_vertex_buffer7_Release(IDirect3DVertexBuffer7 *iface)
+         wined3d_vertex_declaration_decref(buffer->wined3d_declaration);
+         wined3d_buffer_decref(buffer->wined3d_buffer);
+         wined3d_mutex_unlock();
++        free(buffer->sysmem_data);
+ 
+         if (buffer->version == 7)
+             IDirectDraw7_Release(&buffer->ddraw->IDirectDraw7_iface);
+@@ -161,6 +210,16 @@ static HRESULT WINAPI d3d_vertex_buffer7_Lock(IDirect3DVertexBuffer7 *iface,
+ 
+     TRACE("iface %p, flags %#lx, data %p, data_size %p.\n", iface, flags, data, data_size);
+ 
++    if (buffer->sysmem_data)
++    {
++        if (data_size)
++            *data_size = buffer->size;
++        *data = buffer->sysmem_data;
++        if (!(flags & DDLOCK_READONLY))
++            buffer->sysmem_dirty = true;
++        return D3D_OK;
++    }
++
+     if (buffer->version != 7)
+         flags &= ~(DDLOCK_NOOVERWRITE | DDLOCK_DISCARDCONTENTS);
+ 
+@@ -223,6 +282,8 @@ static HRESULT WINAPI d3d_vertex_buffer7_Unlock(IDirect3DVertexBuffer7 *iface)
+     struct d3d_vertex_buffer *buffer = impl_from_IDirect3DVertexBuffer7(iface);
+ 
+     TRACE("iface %p.\n", iface);
++    if (buffer->sysmem_data)
++        return D3D_OK;
+     wined3d_resource_unmap(wined3d_buffer_get_resource(buffer->wined3d_buffer), 0);
+     return D3D_OK;
+ }
+@@ -301,11 +362,14 @@ static HRESULT WINAPI d3d_vertex_buffer7_ProcessVertices(IDirect3DVertexBuffer7
+     if (do_lighting != old_lighting)
+         wined3d_stateblock_set_render_state(device_impl->state, WINED3D_RS_LIGHTING, do_lighting);
+ 
++    d3d_vertex_buffer_sync_to_wined3d(src_buffer_impl);
++    d3d_vertex_buffer_sync_to_wined3d(dst_buffer_impl);
+     wined3d_stateblock_set_stream_source(device_impl->state,
+             0, src_buffer_impl->wined3d_buffer, 0, get_flexible_vertex_size(src_buffer_impl->fvf));
+     wined3d_stateblock_set_vertex_declaration(device_impl->state, src_buffer_impl->wined3d_declaration);
+     hr = wined3d_device_process_vertices(device_impl->wined3d_device, device_impl->state, src_idx, dst_idx,
+             count, dst_buffer_impl->wined3d_buffer, NULL, flags, dst_buffer_impl->fvf);
++    d3d_vertex_buffer_sync_from_wined3d(dst_buffer_impl);
+ 
+     /* Restore the states if needed */
+     if (do_clip != old_clip)
+@@ -477,6 +541,8 @@ HRESULT d3d_vertex_buffer_create(struct d3d_vertex_buffer **vertex_buf,
+      *
+      * This improves performance in Prince of Persia 3D. */
+     buffer->sysmem = ((buffer->Caps & D3DVBCAPS_SYSTEMMEMORY) || buffer->version < 7);
++    if (buffer->sysmem && buffer->size && ddraw_sysmem_vb_enabled())
++        buffer->sysmem_data = calloc(1, buffer->size);
+ 
+     wined3d_mutex_lock();
+ 
+@@ -502,7 +568,10 @@ end:
+     if (hr == D3D_OK)
+         *vertex_buf = buffer;
+     else
++    {
++        free(buffer->sysmem_data);
+         free(buffer);
++    }
+ 
+     return hr;
+ }
+diff --git a/dlls/opengl32/unix_thunks.c b/dlls/opengl32/unix_thunks.c
+index 5c8d434..c82b9bb 100644
+--- a/dlls/opengl32/unix_thunks.c
++++ b/dlls/opengl32/unix_thunks.c
+@@ -32994,6 +32994,7 @@ static NTSTATUS wow64_gl_glGetTexImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetTexImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetTexImage( params->target, params->level, params->format, params->type, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -34727,6 +34728,7 @@ static NTSTATUS wow64_gl_glReadPixels( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glReadPixels) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     resolve_default_fbo( teb, TRUE );
+     wrap_glReadPixels( teb, params->x, params->y, params->width, params->height, params->format, params->type, ULongToPtr(params->pixels), funcs->p_glReadPixels );
+     return STATUS_SUCCESS;
+@@ -38600,6 +38602,7 @@ static NTSTATUS wow64_ext_glBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_sub_data( teb, params->target, 0, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     funcs->p_glBufferSubData( params->target, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -38617,6 +38620,7 @@ static NTSTATUS wow64_ext_glBufferSubDataARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glBufferSubDataARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_sub_data( teb, params->target, 0, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     funcs->p_glBufferSubDataARB( params->target, (GLintptrARB)ULongToPtr(params->offset), (GLsizeiptrARB)ULongToPtr(params->size), ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -38762,6 +38766,7 @@ static NTSTATUS wow64_ext_glClearBufferData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearBufferData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, params->target, 0 );
+     funcs->p_glClearBufferData( params->target, params->internalformat, params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -38782,6 +38787,7 @@ static NTSTATUS wow64_ext_glClearBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, params->target, 0 );
+     funcs->p_glClearBufferSubData( params->target, params->internalformat, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -39003,6 +39009,7 @@ static NTSTATUS wow64_ext_glClearNamedBufferData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearNamedBufferData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->buffer );
+     funcs->p_glClearNamedBufferData( params->buffer, params->internalformat, params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -39021,6 +39028,7 @@ static NTSTATUS wow64_ext_glClearNamedBufferDataEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearNamedBufferDataEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->buffer );
+     funcs->p_glClearNamedBufferDataEXT( params->buffer, params->internalformat, params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -39041,6 +39049,7 @@ static NTSTATUS wow64_ext_glClearNamedBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearNamedBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->buffer );
+     funcs->p_glClearNamedBufferSubData( params->buffer, params->internalformat, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -39061,6 +39070,7 @@ static NTSTATUS wow64_ext_glClearNamedBufferSubDataEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearNamedBufferSubDataEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->buffer );
+     funcs->p_glClearNamedBufferSubDataEXT( params->buffer, params->internalformat, (GLsizeiptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -41086,6 +41096,7 @@ static NTSTATUS wow64_ext_glCopyBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glCopyBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, params->writeTarget, 0 );
+     funcs->p_glCopyBufferSubData( params->readTarget, params->writeTarget, (GLintptr)ULongToPtr(params->readOffset), (GLintptr)ULongToPtr(params->writeOffset), (GLsizeiptr)ULongToPtr(params->size) );
+     return STATUS_SUCCESS;
+ }
+@@ -41416,6 +41427,7 @@ static NTSTATUS wow64_ext_glCopyNamedBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glCopyNamedBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->writeBuffer );
+     funcs->p_glCopyNamedBufferSubData( params->readBuffer, params->writeBuffer, (GLintptr)ULongToPtr(params->readOffset), (GLintptr)ULongToPtr(params->writeOffset), (GLsizeiptr)ULongToPtr(params->size) );
+     return STATUS_SUCCESS;
+ }
+@@ -47452,6 +47464,7 @@ static NTSTATUS wow64_ext_glGetCompressedMultiTexImageEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedMultiTexImageEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedMultiTexImageEXT( params->texunit, params->target, params->lod, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -47468,6 +47481,7 @@ static NTSTATUS wow64_ext_glGetCompressedTexImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTexImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTexImage( params->target, params->level, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -47484,6 +47498,7 @@ static NTSTATUS wow64_ext_glGetCompressedTexImageARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTexImageARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTexImageARB( params->target, params->level, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -47501,6 +47516,7 @@ static NTSTATUS wow64_ext_glGetCompressedTextureImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTextureImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTextureImage( params->texture, params->level, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -47518,6 +47534,7 @@ static NTSTATUS wow64_ext_glGetCompressedTextureImageEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTextureImageEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTextureImageEXT( params->texture, params->target, params->lod, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -47541,6 +47558,7 @@ static NTSTATUS wow64_ext_glGetCompressedTextureSubImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTextureSubImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTextureSubImage( params->texture, params->level, params->xoffset, params->yoffset, params->zoffset, params->width, params->height, params->depth, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -49127,6 +49145,7 @@ static NTSTATUS wow64_ext_glGetMultiTexImageEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetMultiTexImageEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetMultiTexImageEXT( params->texunit, params->target, params->level, params->format, params->type, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -51760,6 +51779,7 @@ static NTSTATUS wow64_ext_glGetTextureImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetTextureImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetTextureImage( params->texture, params->level, params->format, params->type, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -51779,6 +51799,7 @@ static NTSTATUS wow64_ext_glGetTextureImageEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetTextureImageEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetTextureImageEXT( params->texture, params->target, params->level, params->format, params->type, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -52038,6 +52059,7 @@ static NTSTATUS wow64_ext_glGetTextureSubImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetTextureSubImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetTextureSubImage( params->texture, params->level, params->xoffset, params->yoffset, params->zoffset, params->width, params->height, params->depth, params->format, params->type, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -53265,6 +53287,7 @@ static NTSTATUS wow64_ext_glGetnCompressedTexImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetnCompressedTexImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetnCompressedTexImage( params->target, params->lod, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -53282,6 +53305,7 @@ static NTSTATUS wow64_ext_glGetnCompressedTexImageARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetnCompressedTexImageARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetnCompressedTexImageARB( params->target, params->lod, params->bufSize, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -53683,6 +53707,7 @@ static NTSTATUS wow64_ext_glGetnTexImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetnTexImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetnTexImage( params->target, params->level, params->format, params->type, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -53702,6 +53727,7 @@ static NTSTATUS wow64_ext_glGetnTexImageARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetnTexImageARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetnTexImageARB( params->target, params->level, params->format, params->type, params->bufSize, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -60416,6 +60442,7 @@ static NTSTATUS wow64_ext_glNamedBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glNamedBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_sub_data( teb, 0, params->buffer, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     funcs->p_glNamedBufferSubData( params->buffer, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -60433,6 +60460,7 @@ static NTSTATUS wow64_ext_glNamedBufferSubDataEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glNamedBufferSubDataEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_sub_data( teb, 0, params->buffer, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     funcs->p_glNamedBufferSubDataEXT( params->buffer, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -60451,6 +60479,7 @@ static NTSTATUS wow64_ext_glNamedCopyBufferSubDataEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glNamedCopyBufferSubDataEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->writeBuffer );
+     funcs->p_glNamedCopyBufferSubDataEXT( params->readBuffer, params->writeBuffer, (GLintptr)ULongToPtr(params->readOffset), (GLintptr)ULongToPtr(params->writeOffset), (GLsizeiptr)ULongToPtr(params->size) );
+     return STATUS_SUCCESS;
+ }
+@@ -66407,6 +66436,7 @@ static NTSTATUS wow64_ext_glReadnPixels( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glReadnPixels) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glReadnPixels( params->x, params->y, params->width, params->height, params->format, params->type, params->bufSize, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -66428,6 +66458,7 @@ static NTSTATUS wow64_ext_glReadnPixelsARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glReadnPixelsARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glReadnPixelsARB( params->x, params->y, params->width, params->height, params->format, params->type, params->bufSize, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+diff --git a/dlls/opengl32/unix_thunks.h b/dlls/opengl32/unix_thunks.h
+index deb1696..b0a2c2a 100644
+--- a/dlls/opengl32/unix_thunks.h
++++ b/dlls/opengl32/unix_thunks.h
+@@ -40,6 +40,8 @@ extern BOOL wrap_wglMakeContextCurrentARB( TEB *teb, HDC hDrawDC, HDC hReadDC, H
+ 
+ #ifdef _WIN64
+ extern void wow64_glBufferAttachMemoryNV( TEB *teb, GLenum target, GLuint memory, GLuint64 offset, PFN_glBufferAttachMemoryNV func );
++extern void wow64_buffer_gpu_write( TEB *teb, GLenum target, GLuint name );
++extern void wow64_buffer_sub_data( TEB *teb, GLenum target, GLuint name, GLintptr offset, GLsizeiptr size, const void *data );
+ extern void wow64_glBufferData( TEB *teb, GLenum target, GLsizeiptr size, const void *data, GLenum usage, PFN_glBufferData func );
+ extern void wow64_glBufferStorage( TEB *teb, GLenum target, GLsizeiptr size, const void *data, GLbitfield flags, PFN_glBufferStorage func );
+ extern void wow64_glBufferStorageMemEXT( TEB *teb, GLenum target, GLsizeiptr size, GLuint memory, GLuint64 offset, PFN_glBufferStorageMemEXT func );
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index d6d0717..c5e9451 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -26,6 +26,7 @@
+ 
+ #include <stdarg.h>
+ #include <stdlib.h>
++#include <string.h>
+ #include <assert.h>
+ 
+ #include <pthread.h>
+@@ -65,6 +66,13 @@ struct buffer
+     void *vm_ptr;
+     SIZE_T vm_size;
+     BOOL pinned;
++    size_t map_offset;   /* WINE_WOW64_GL_SHADOW: offset of the current map */
++    size_t valid_start;  /* WINE_WOW64_GL_SHADOW: vm_ptr[valid_start, valid_end) equals the buffer */
++    size_t valid_end;
++    size_t map_length;   /* WINE_WOW64_GL_SHADOW: length of the current map */
++    BOOL explicit_flush; /* WINE_WOW64_GL_SHADOW: write map with GL_MAP_FLUSH_EXPLICIT_BIT */
++    void *shadow_ctx;    /* WINE_WOW64_GL_SHADOW: GL context the shadow was filled in */
++    BOOL shadow_map;     /* WINE_WOW64_GL_SHADOW: the current map uses the shadow layout */
+ 
+     /* members of Vulkan-backed buffer storages */
+     struct vk_device *vk_device;
+@@ -838,9 +846,12 @@ static void init_client_context( TEB *teb, struct opengl_client_context *client
+     if (TRACE_ON(opengl)) for (i = 0; i < count; i++) TRACE( "++ %s\n", all_extensions[client->extension_array[i]].name );
+ }
+ 
++static void front_keep_forget( HGLRC client_context );
++
+ BOOL wrap_wglDeleteContext( TEB *teb, HGLRC client_context )
+ {
+     const struct opengl_funcs *funcs = get_context_funcs( client_context );
++    front_keep_forget( client_context );
+     funcs->p_context_destroy( context_from_client_context( client_context ) );
+     return TRUE;
+ }
+@@ -900,6 +911,164 @@ static BOOL context_draws_front( struct opengl_context *ctx )
+     return FALSE;
+ }
+ 
++#include <time.h>
++
++/* WINE_GL_FRONT_KEEP: per-context copy of the emulated front buffer. Keyed by the client context
++ * handle; cleared in wglDeleteContext. */
++struct front_keep
++{
++    HGLRC client_context;
++    GLuint fbo, rb;
++    GLsizei width, height;
++    UINT64 last_swap; /* ms, CLOCK_MONOTONIC */
++    UINT64 swaps[8];  /* times of the last presents, newest first (WINE_GL_FRONT_BURST) */
++};
++static struct front_keep front_keeps[16];
++static pthread_mutex_t front_keep_lock = PTHREAD_MUTEX_INITIALIZER;
++
++static BOOL front_keep_enabled(void)
++{
++    static int enabled = -1;
++    if (enabled < 0)
++    {
++        const char *v = getenv( "WINE_GL_FRONT_KEEP" );
++        enabled = v && *v && *v != '0';
++    }
++    return enabled;
++}
++
++/* WINE_GL_FRONT_MIN_MS: front-buffer presents closer together than this are not shown at once;
++ * the update stays in the back buffer and the next present shows it. 0 = no limit. */
++static int front_keep_min_ms(void)
++{
++    static int value = -1;
++    if (value < 0)
++    {
++        const char *v = getenv( "WINE_GL_FRONT_MIN_MS" );
++        value = v ? atoi( v ) : 0;
++        if (value < 0) value = 0;
++    }
++    return value;
++}
++
++/* WINE_GL_FRONT_BURST (v3): presents allowed within one WINE_GL_FRONT_MIN_MS window (1-8,
++ * default 1). 2 lets the game's cursor update right after a full frame through, which a limit
++ * of 1 dropped (the cursor blanked, human test of profile-34). */
++static int front_keep_burst(void)
++{
++    static int value = -1;
++    if (value < 0)
++    {
++        const char *v = getenv( "WINE_GL_FRONT_BURST" );
++        value = v ? atoi( v ) : 1;
++        if (value < 1) value = 1;
++        if (value > 8) value = 8;
++    }
++    return value;
++}
++
++static void front_keep_note_swap( struct front_keep *keep, UINT64 now )
++{
++    memmove( keep->swaps + 1, keep->swaps, sizeof(keep->swaps) - sizeof(keep->swaps[0]) );
++    keep->swaps[0] = now;
++    keep->last_swap = now;
++}
++
++static UINT64 front_keep_now_ms(void)
++{
++    struct timespec ts;
++    clock_gettime( CLOCK_MONOTONIC, &ts );
++    return (UINT64)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
++}
++
++static struct front_keep *front_keep_get( HGLRC client_context, BOOL create )
++{
++    struct front_keep *ret = NULL, *slot = NULL;
++
++    pthread_mutex_lock( &front_keep_lock );
++    for (int i = 0; i < ARRAY_SIZE(front_keeps); i++)
++    {
++        if (front_keeps[i].client_context == client_context) { ret = &front_keeps[i]; break; }
++        if (!slot && !front_keeps[i].client_context) slot = &front_keeps[i];
++    }
++    if (!ret && create && slot)
++    {
++        memset( slot, 0, sizeof(*slot) );
++        slot->client_context = client_context;
++        ret = slot;
++    }
++    pthread_mutex_unlock( &front_keep_lock );
++    return ret;
++}
++
++static void front_keep_forget( HGLRC client_context )
++{
++    struct front_keep *keep;
++    /* The GL names die with the context; only the slot is freed. */
++    if ((keep = front_keep_get( client_context, FALSE ))) keep->client_context = 0;
++}
++
++/* save: back buffer of the default framebuffer -> keep; otherwise keep -> back buffer. */
++static void front_keep_copy( TEB *teb, struct opengl_context *ctx, struct front_keep *keep, BOOL save )
++{
++    const struct opengl_funcs *funcs = teb->glTable;
++    GLint old_read = 0, old_draw = 0, old_rb = 0, old_read_buffer = GL_BACK, samples = 0;
++    GLboolean scissor;
++    HWND hwnd;
++    RECT rect;
++
++    if (!ctx->draw || !ctx->draw->client || ctx->read != ctx->draw) return;
++    hwnd = ctx->draw->client->hwnd;
++    NtUserGetClientRect( hwnd, &rect, NtUserGetDpiForWindow( hwnd ) );
++    if (rect.right <= 0 || rect.bottom <= 0) return;
++
++    funcs->p_glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &old_read );
++    funcs->p_glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &old_draw );
++    funcs->p_glGetIntegerv( GL_RENDERBUFFER_BINDING, &old_rb );
++    funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, 0 );
++    funcs->p_glGetIntegerv( GL_READ_BUFFER, &old_read_buffer );
++    funcs->p_glGetIntegerv( GL_SAMPLE_BUFFERS, &samples );
++    scissor = funcs->p_glIsEnabled( GL_SCISSOR_TEST );
++
++    if (samples) goto done; /* cannot blit into a multisampled window */
++
++    if (save && (!keep->fbo || keep->width != rect.right || keep->height != rect.bottom))
++    {
++        if (!keep->rb) funcs->p_glGenRenderbuffers( 1, &keep->rb );
++        if (!keep->fbo) funcs->p_glGenFramebuffers( 1, &keep->fbo );
++        funcs->p_glBindRenderbuffer( GL_RENDERBUFFER, keep->rb );
++        funcs->p_glRenderbufferStorage( GL_RENDERBUFFER, GL_RGBA8, rect.right, rect.bottom );
++        funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, keep->fbo );
++        funcs->p_glFramebufferRenderbuffer( GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, keep->rb );
++        keep->width = rect.right;
++        keep->height = rect.bottom;
++        TRACE( "front keep for %p: fbo %u, %dx%d\n", keep->client_context, keep->fbo, keep->width, keep->height );
++    }
++    if (!keep->fbo || keep->width != rect.right || keep->height != rect.bottom) goto done;
++
++    if (scissor) funcs->p_glDisable( GL_SCISSOR_TEST );
++    if (save)
++    {
++        funcs->p_glReadBuffer( GL_BACK );
++        funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, keep->fbo );
++    }
++    else
++    {
++        funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, keep->fbo );
++        funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0 );
++    }
++    funcs->p_glBlitFramebuffer( 0, 0, rect.right, rect.bottom, 0, 0, rect.right, rect.bottom,
++                                GL_COLOR_BUFFER_BIT, GL_NEAREST );
++    if (scissor) funcs->p_glEnable( GL_SCISSOR_TEST );
++
++done:
++    funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, 0 );
++    funcs->p_glReadBuffer( old_read_buffer );
++    funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, old_read );
++    funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, old_draw );
++    funcs->p_glBindRenderbuffer( GL_RENDERBUFFER, old_rb );
++}
++
+ static void flush_context( TEB *teb, void (*flush)(void) )
+ {
+     struct opengl_drawable *read, *draw;
+@@ -911,6 +1080,24 @@ static void flush_context( TEB *teb, void (*flush)(void) )
+ 
+     if (flush && ctx && !ctx->draw_fbo && context_draws_front( ctx ) && draw->client) flags |= GL_FLUSH_PRESENT;
+     if ((flags & GL_FLUSH_PRESENT) && draw->buffer_map[0] == GL_BACK_LEFT) flags |= GL_FLUSH_FORCE_SWAP;
++    struct front_keep *keep = NULL;
++
++    if ((flags & GL_FLUSH_FORCE_SWAP) && front_keep_enabled() &&
++        (keep = front_keep_get( ctx->client_context, TRUE )))
++    {
++        UINT64 now = front_keep_now_ms();
++        if (front_keep_min_ms() && now - keep->swaps[front_keep_burst() - 1] < (UINT64)front_keep_min_ms())
++        {
++            /* Too soon after the last present: the update stays in the back buffer. */
++            flags &= ~(GL_FLUSH_PRESENT | GL_FLUSH_FORCE_SWAP);
++            keep = NULL;
++        }
++        else
++        {
++            front_keep_note_swap( keep, now );
++            front_keep_copy( teb, ctx, keep, TRUE );
++        }
++    }
+ 
+     if (!ctx || !funcs->p_context_flush( ctx, flush, flags ))
+     {
+@@ -918,7 +1105,11 @@ static void flush_context( TEB *teb, void (*flush)(void) )
+         if (flush) flush();
+     }
+ 
+-    if (flags & GL_FLUSH_FORCE_SWAP)
++    if (keep)
++    {
++        front_keep_copy( teb, ctx, keep, FALSE );
++    }
++    else if (flags & GL_FLUSH_FORCE_SWAP)
+     {
+         GLenum mask = GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
+         RECT rect;
+@@ -995,16 +1186,28 @@ void wrap_glViewport( TEB *teb, GLint x, GLint y, GLsizei width, GLsizei height,
+ BOOL wrap_wglSwapBuffers( TEB *teb, HDC hdc )
+ {
+     const struct opengl_funcs *funcs = get_dc_funcs( hdc );
++    struct opengl_context *ctx = teb->glContext;
++    struct front_keep *keep = NULL;
+     BOOL ret;
+ 
+     resolve_default_fbo( teb, FALSE );
+ 
++    /* Once front-buffer emulation is in use, the emulated front must equal the presented frame. */
++    if (front_keep_enabled() && ctx && !ctx->draw_fbo && ctx->draw && ctx->draw->client &&
++        ctx->draw->buffer_map[0] == GL_BACK_LEFT && (keep = front_keep_get( ctx->client_context, FALSE )))
++    {
++        front_keep_note_swap( keep, front_keep_now_ms() );
++        front_keep_copy( teb, ctx, keep, TRUE );
++    }
++
+     if (!(ret = funcs->p_wglSwapBuffers( hdc )))
+     {
+         /* default implementation: implicitly flush the context */
+         flush_context( teb, funcs->p_glFlush );
+     }
+ 
++    if (keep) front_keep_copy( teb, ctx, keep, FALSE );
++
+     return ret;
+ }
+ 
+@@ -1653,6 +1856,74 @@ static BOOL use_driver_buffer_map( struct buffer *buffer )
+     return !buffer || (!buffer->vk_memory && !buffer->pinned);
+ }
+ 
++static BOOL use_shadow(void)
++{
++    static int mode = -1;
++    if (mode < 0)
++    {
++        const char *env = getenv( "WINE_WOW64_GL_SHADOW" );
++        mode = env && env[0] == '1';
++        if (mode) FIXME( "persistent wow64 buffer shadows enabled\n" );
++    }
++    return mode;
++}
++
++static void shadow_invalidate( struct buffer *buffer )
++{
++    buffer->valid_start = buffer->valid_end = 0;
++}
++
++static void shadow_mark_valid( struct buffer *buffer, size_t start, size_t length )
++{
++    size_t end = start + length;
++    if (!length) return;
++    if (buffer->valid_end > buffer->valid_start && start <= buffer->valid_end && end >= buffer->valid_start)
++    {
++        if (start < buffer->valid_start) buffer->valid_start = start;
++        if (end > buffer->valid_end) buffer->valid_end = end;
++        return;
++    }
++    /* disjoint (or nothing valid yet): keep the larger range */
++    if (buffer->valid_end - buffer->valid_start >= length) return;
++    buffer->valid_start = start;
++    buffer->valid_end = end;
++}
++
++/* GL_MAP_FLUSH_EXPLICIT_BIT: only flushed ranges must reach the buffer, so copy those now
++ * instead of the whole mapped range at unmap. */
++static void shadow_flush( struct buffer *buffer, GLintptr offset, GLsizeiptr length )
++{
++    if (!buffer->shadow_map || !buffer->explicit_flush || !buffer->map_ptr || !buffer->host_ptr) return;
++    if (offset < 0 || length <= 0 || (size_t)(offset + length) > buffer->map_length) return;
++    memcpy( (char *)buffer->host_ptr + offset, (char *)buffer->map_ptr + offset, length );
++    shadow_mark_valid( buffer, buffer->map_offset + offset, length );
++}
++
++void wow64_buffer_gpu_write( TEB *teb, GLenum target, GLuint name )
++{
++    struct buffer *buffer;
++    if (!use_shadow()) return;
++    if (!name) name = get_target_name( teb, target );
++    if (!name || !(buffer = get_named_buffer_storage( teb, name ))) return;
++    if (use_driver_buffer_map( buffer )) shadow_invalidate( buffer );
++}
++
++void wow64_buffer_sub_data( TEB *teb, GLenum target, GLuint name, GLintptr offset, GLsizeiptr size,
++                            const void *data )
++{
++    struct buffer *buffer;
++    if (!use_shadow()) return;
++    if (!name) name = get_target_name( teb, target );
++    if (!name || !(buffer = get_named_buffer_storage( teb, name ))) return;
++    if (!use_driver_buffer_map( buffer )) return;
++    if (buffer->map_ptr || !data || !buffer->vm_ptr || offset < 0 || size < 0 || (size_t)(offset + size) > buffer->vm_size)
++    {
++        shadow_invalidate( buffer );
++        return;
++    }
++    memcpy( (char *)buffer->vm_ptr + offset, data, size );
++}
++
+ static BOOL buffer_vm_alloc( TEB *teb, struct buffer *buffer, SIZE_T size )
+ {
+     if (buffer->vm_size >= size) return TRUE;
+@@ -1888,10 +2159,26 @@ static void *wow64_map_buffer( TEB *teb, struct buffer *buffer, GLenum target, G
+         TRACE( "allocated buffer %p for %u\n", buffer, buffer->name );
+     }
+ 
++    if (use_shadow())
++    {
++        GLint cur_size = 0;
++        if (name) funcs->p_glGetNamedBufferParameteriv( name, GL_BUFFER_SIZE, &cur_size );
++        else funcs->p_glGetBufferParameteriv( target, GL_BUFFER_SIZE, &cur_size );
++        if (cur_size < 0) cur_size = 0;
++        if ((size_t)cur_size != buffer->size || buffer->shadow_ctx != teb->glContext)
++        {
++            buffer->size = cur_size;
++            buffer->shadow_ctx = teb->glContext;
++            shadow_invalidate( buffer );
++        }
++    }
++
+     buffer->host_ptr = ptr;
+     if (!offset && !length) length = buffer->size;
+     if (ULongToPtr(PtrToUlong(ptr)) == ptr) /* we're lucky */
+     {
++        if (access & GL_MAP_WRITE_BIT) shadow_invalidate( buffer );
++        buffer->shadow_map = FALSE;
+         buffer->map_ptr = ptr;
+         TRACE( "returning %p\n", buffer->map_ptr );
+         return buffer->map_ptr;
+@@ -1903,6 +2190,31 @@ static void *wow64_map_buffer( TEB *teb, struct buffer *buffer, GLenum target, G
+         goto unmap;
+     }
+ 
++    if (use_shadow() && offset >= 0 && offset + length <= buffer->size)
++    {
++        if (!buffer_vm_alloc( teb, buffer, buffer->size )) goto unmap;
++        buffer->shadow_map = TRUE;
++        buffer->map_offset = offset;
++        buffer->map_length = length;
++        buffer->map_ptr = (char *)buffer->vm_ptr + offset;
++        buffer->explicit_flush = (access & GL_MAP_WRITE_BIT) && (access & GL_MAP_FLUSH_EXPLICIT_BIT);
++        buffer->copy_length = ((access & GL_MAP_WRITE_BIT) && !buffer->explicit_flush) ? length : 0;
++        if (access & GL_MAP_INVALIDATE_BUFFER_BIT) shadow_invalidate( buffer );
++        else if (!(access & GL_MAP_INVALIDATE_RANGE_BIT) &&
++                 !(offset >= buffer->valid_start && offset + length <= buffer->valid_end))
++        {
++            TRACE( "Shadow copy %#zx from buffer at %p to wow64 buffer %p\n", length, buffer->host_ptr,
++                   buffer->map_ptr );
++            memcpy( buffer->map_ptr, buffer->host_ptr, length );
++            shadow_mark_valid( buffer, offset, length );
++        }
++        TRACE( "returning shadow buffer %p\n", buffer->map_ptr );
++        return buffer->map_ptr;
++    }
++    /* Wine's own layout below overwrites the shadow */
++    buffer->shadow_map = FALSE;
++    shadow_invalidate( buffer );
++
+     if (!buffer_vm_alloc( teb, buffer, length + (offset & 0xf) )) goto unmap;
+     buffer->map_ptr = (char *)buffer->vm_ptr + (offset & 0xf);
+     buffer->copy_length = (access & GL_MAP_WRITE_BIT) ? length : 0;
+@@ -2077,9 +2389,12 @@ static BOOL wow64_unmap_buffer( TEB *teb, struct buffer *buffer )
+         TRACE( "Copying %#zx from wow64 buffer %p to buffer %p\n", buffer->copy_length,
+                buffer->map_ptr, buffer->host_ptr );
+         memcpy( buffer->host_ptr, buffer->map_ptr, buffer->copy_length );
++        if (buffer->shadow_map) shadow_mark_valid( buffer, buffer->map_offset, buffer->copy_length );
+         buffer->copy_length = 0;
+     }
+ 
++    buffer->explicit_flush = FALSE;
++    buffer->shadow_map = FALSE;
+     buffer->host_ptr = buffer->map_ptr = NULL;
+     return TRUE;
+ }
+@@ -2109,7 +2424,11 @@ void wow64_glFlushMappedBufferRange( TEB *teb, GLenum target, GLintptr offset, G
+ {
+     struct buffer *buffer;
+ 
+-    if ((buffer = get_target_buffer_storage( teb, target ))) flush_buffer( teb, buffer, offset, length );
++    if ((buffer = get_target_buffer_storage( teb, target )))
++    {
++        shadow_flush( buffer, offset, length );
++        flush_buffer( teb, buffer, offset, length );
++    }
+     if (use_driver_buffer_map( buffer )) p_glFlushMappedBufferRange( target, offset, length );
+ }
+ 
+@@ -2118,7 +2437,11 @@ void wow64_glFlushMappedNamedBufferRange( TEB *teb, GLuint name, GLintptr offset
+ {
+     struct buffer *buffer;
+ 
+-    if ((buffer = get_named_buffer_storage( teb, name ))) flush_buffer( teb, buffer, offset, length );
++    if ((buffer = get_named_buffer_storage( teb, name )))
++    {
++        shadow_flush( buffer, offset, length );
++        flush_buffer( teb, buffer, offset, length );
++    }
+     if (use_driver_buffer_map( buffer )) p_glFlushMappedNamedBufferRange( name, offset, length );
+ }
+ 
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 142e82f..c82825c 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -194,6 +194,33 @@ static void free_handle( struct handle_table *table, struct handle_entry *ptr )
+     ReleaseSRWLockExclusive( &table->lock );
+ }
+ 
++/* WINE_GL_FAST_LOOKUP=1: look-ups take no lock. Only for processes where one thread at a time makes
++ * OpenGL calls (wined3d with its command-stream thread). */
++static BOOL gl_fast_lookup(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA( "WINE_GL_FAST_LOOKUP", value, sizeof(value) );
++
++        enabled = len && len < sizeof(value) && value[0] != '0';
++        if (enabled) ERR( "WINE_GL_FAST_LOOKUP: context and object look-ups take no lock.\n" );
++    }
++    return enabled;
++}
++
++static inline void lookup_lock( SRWLOCK *lock )
++{
++    if (!gl_fast_lookup()) AcquireSRWLockShared( lock );
++}
++
++static inline void lookup_unlock( SRWLOCK *lock )
++{
++    if (!gl_fast_lookup()) ReleaseSRWLockShared( lock );
++}
++
+ static struct handle_entry *get_handle_ptr( struct handle_table *table, HANDLE handle )
+ {
+     UINT index = ((UINT_PTR)handle & 0xffff) - 1;
+@@ -202,13 +229,13 @@ static struct handle_entry *get_handle_ptr( struct handle_table *table, HANDLE h
+     if (index >= ARRAY_SIZE(table->handles)) return NULL;
+     ptr = table->handles + index;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     if (index >= table->count || ULongToHandle( ptr->handle ) != handle)
+     {
+         RtlSetLastWin32Error( ERROR_INVALID_HANDLE );
+         ptr = NULL;
+     }
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ 
+     return ptr;
+ }
+@@ -751,10 +778,10 @@ BOOL alloc_context_objects( enum object_type type, UINT n, const GLuint *handles
+         break;
+     }
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     for (UINT i = 0; i < n && !needs_client; i++)
+         needs_client = handles[i] && !get_object( table, handles[i], TRUE );
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+     if (!needs_client) return TRUE;
+ 
+     if (alloc_client) alloc_client_objects( ctx, type, n, handles );
+@@ -786,9 +813,9 @@ GLuint *map_context_objects( enum object_type type, UINT n, GLuint *handles )
+     if (!handles || !(ctx = get_current_context())) return handles;
+     if (!(table = get_object_table( ctx, type, FALSE ))) return handles;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     while (n--) handles[n] = handles[n] ? get_object( table, handles[n], FALSE ) : 0;
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ 
+     return handles;
+ }
+@@ -890,9 +917,9 @@ static BOOL map_client_objects( enum object_type type, GLuint host_id, GLuint *r
+     if (!(ctx = get_current_context())) return FALSE;
+     if (!(table = get_object_table( ctx, type, FALSE ))) return FALSE;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     if ((object = find_object_id( table->client_ids, host_id ))) client_id = *object;
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ 
+     *ret = client_id;
+     return TRUE;
+@@ -1143,6 +1170,22 @@ static int compare_context_attributes( const void *v1, const void *v2 )
+     return (int)a1->name - (int)a2->name;
+ };
+ 
++/* WINE_GL_FAST_ATTRIB=1: set_context_attribute without bsearch (same result). */
++static BOOL gl_fast_attrib(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA( "WINE_GL_FAST_ATTRIB", value, sizeof(value) );
++
++        enabled = len && len < sizeof(value) && value[0] != '0';
++        if (enabled) ERR( "WINE_GL_FAST_ATTRIB: context attributes found without bsearch.\n" );
++    }
++    return enabled;
++}
++
+ void set_context_attribute( GLenum name, const void *value, size_t size )
+ {
+     struct context_attribute_desc key = { .name = name };
+@@ -1151,6 +1194,32 @@ void set_context_attribute( GLenum name, const void *value, size_t size )
+ 
+     if (!(ctx = get_current_context())) return;
+ 
++    if (name != GL_FRAMEBUFFER && gl_fast_attrib())
++    {
++        unsigned int i = ARRAY_SIZE(context_attributes);
++
++        if (name != -1)
++            for (i = 0; i < ARRAY_SIZE(context_attributes); i++)
++                if (context_attributes[i].name == name) break;
++        if (i < ARRAY_SIZE(context_attributes))
++        {
++            desc = context_attributes + i;
++            if (size && size != desc->size) ERR( "Invalid state attrib %#x parameter size %#Ix\n", name, size );
++            else
++            {
++                memcpy( (char *)ctx + desc->offset, value, desc->size );
++                ctx->used |= desc->bit;
++            }
++        }
++        else
++        {
++            if (ctx->used != -1) WARN( "Unsupported attribute on context %p\n", ctx );
++            ctx->used |= -1;
++        }
++        (void)key;
++        return;
++    }
++
+     if (name == GL_FRAMEBUFFER)
+     {
+         set_context_attribute( GL_READ_FRAMEBUFFER, value, size );
+@@ -2717,9 +2786,9 @@ GLhandleARB WINAPI glGetHandleARB( GLenum pname )
+     if (!(ctx = context_from_handle( args.teb->glCurrentRC ))) return 0;
+     if (!(table = get_object_table( ctx, OBJ_TYPE_SHADER, FALSE ))) return 0;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     if ((object = find_object_id( table->client_ids, args.ret ))) client_id = *object;
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ 
+     return client_id;
+ }
+@@ -2740,13 +2809,13 @@ void WINAPI glGetAttachedObjectsARB( GLhandleARB container, GLsizei max_count, G
+     if (!(ctx = context_from_handle( args.teb->glCurrentRC ))) return;
+     if (!(table = get_object_table( ctx, OBJ_TYPE_SHADER, FALSE ))) return;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     for (UINT i = 0; i < max_count; ++i)
+     {
+         if (!obj[i] || !(object = find_object_id( table->client_ids, obj[i] ))) continue;
+         obj[i] = *object;
+     }
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ }
+ 
+ void WINAPI glGetAttachedShaders( GLuint program, GLsizei max_count, GLsizei *count, GLuint *shaders )
+@@ -2765,13 +2834,13 @@ void WINAPI glGetAttachedShaders( GLuint program, GLsizei max_count, GLsizei *co
+     if (!(ctx = context_from_handle( args.teb->glCurrentRC ))) return;
+     if (!(table = get_object_table( ctx, OBJ_TYPE_SHADER, FALSE ))) return;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     for (UINT i = 0; i < max_count; ++i)
+     {
+         if (!shaders[i] || !(object = find_object_id( table->client_ids, shaders[i] ))) continue;
+         shaders[i] = *object;
+     }
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ }
+ 
+ /***********************************************************************
+diff --git a/dlls/wined3d/buffer.c b/dlls/wined3d/buffer.c
+index 5e1f0de..00e9bae 100644
+--- a/dlls/wined3d/buffer.c
++++ b/dlls/wined3d/buffer.c
+@@ -787,16 +787,25 @@ void wined3d_buffer_acquire_bo_for_write(struct wined3d_buffer *buffer, struct w
+     wined3d_context_copy_bo_address(context, &dst, &src, 1, &range, WINED3D_MAP_WRITE | WINED3D_MAP_DISCARD);
+ }
+ 
++static void wined3d_buffer_copy_bo_address_flags(struct wined3d_buffer *dst_buffer, struct wined3d_context *context,
++        unsigned int dst_offset, const struct wined3d_const_bo_address *src_addr, unsigned int size, uint32_t extra_flags);
++
+ void wined3d_buffer_copy_bo_address(struct wined3d_buffer *dst_buffer, struct wined3d_context *context,
+         unsigned int dst_offset, const struct wined3d_const_bo_address *src_addr, unsigned int size)
+ {
+-    uint32_t map_flags = WINED3D_MAP_WRITE;
++    wined3d_buffer_copy_bo_address_flags(dst_buffer, context, dst_offset, src_addr, size, 0);
++}
++
++static void wined3d_buffer_copy_bo_address_flags(struct wined3d_buffer *dst_buffer, struct wined3d_context *context,
++        unsigned int dst_offset, const struct wined3d_const_bo_address *src_addr, unsigned int size, uint32_t extra_flags)
++{
++    uint32_t map_flags = WINED3D_MAP_WRITE | extra_flags;
+     struct wined3d_bo_address dst_addr;
+     struct wined3d_range range;
+     DWORD dst_location;
+ 
+     if (!dst_offset && size == dst_buffer->resource.size)
+-        map_flags |= WINED3D_MAP_DISCARD;
++        map_flags = (map_flags & ~WINED3D_MAP_NOOVERWRITE) | WINED3D_MAP_DISCARD;
+ 
+     if (map_flags & WINED3D_MAP_DISCARD)
+         wined3d_buffer_acquire_bo_for_write(dst_buffer, context);
+@@ -878,7 +887,8 @@ void wined3d_buffer_update_sub_resource(struct wined3d_buffer *buffer, struct wi
+     }
+     else
+     {
+-        wined3d_buffer_copy_bo_address(buffer, context, offset, &upload_bo->addr, size);
++        wined3d_buffer_copy_bo_address_flags(buffer, context, offset, &upload_bo->addr, size,
++                (upload_bo->flags & UPLOAD_BO_NOOVERWRITE) ? WINED3D_MAP_NOOVERWRITE : 0);
+     }
+ }
+ 
+diff --git a/dlls/wined3d/context_gl.c b/dlls/wined3d/context_gl.c
+index e5b41ff..f812955 100644
+--- a/dlls/wined3d/context_gl.c
++++ b/dlls/wined3d/context_gl.c
+@@ -3035,6 +3035,14 @@ void wined3d_context_gl_copy_bo_address(struct wined3d_context_gl *context_gl,
+             memcpy(dst_ptr, src->addr, dst_bo->size);
+             wined3d_context_gl_unmap_bo_address(context_gl, dst, range_count, ranges);
+         }
++        else if ((map_flags & WINED3D_MAP_NOOVERWRITE) && (dst_bo->flags & GL_MAP_WRITE_BIT)
++                && (dst_ptr = wined3d_context_gl_map_bo_address(context_gl, dst, dst_bo->size, map_flags)))
++        {
++            for (i = 0; i < range_count; ++i)
++                memcpy(dst_ptr + ranges[i].offset, src->addr + ranges[i].offset, ranges[i].size);
++            wined3d_context_gl_unmap_bo_address(context_gl, dst, range_count, ranges);
++            wined3d_context_gl_reference_bo(context_gl, dst_bo);
++        }
+         else
+         {
+             wined3d_context_gl_bind_bo(context_gl, dst_bo->binding, dst_bo->id);
+diff --git a/dlls/wined3d/cs.c b/dlls/wined3d/cs.c
+index 9622810..a5ab419 100644
+--- a/dlls/wined3d/cs.c
++++ b/dlls/wined3d/cs.c
+@@ -3136,6 +3136,22 @@ static void get_map_pitch(const struct wined3d_format *format, const struct wine
+     }
+ }
+ 
++static bool wined3d_heap_upload_enabled(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char buffer[8];
++        DWORD len = GetEnvironmentVariableA("WINE_D3D_HEAP_UPLOAD", buffer, sizeof(buffer));
++
++        enabled = len && len < sizeof(buffer) && buffer[0] == '1';
++        if (enabled)
++            ERR_(d3d_perf)("WINE_D3D_HEAP_UPLOAD: heap uploads for unaccelerated buffer maps.\n");
++    }
++    return enabled;
++}
++
+ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, struct wined3d_resource *resource,
+         unsigned int sub_resource_idx, struct wined3d_map_desc *map_desc, const struct wined3d_box *box, uint32_t flags)
+ {
+@@ -3162,7 +3178,11 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+         if (flags & WINED3D_MAP_DISCARD)
+         {
+             if (!device->adapter->adapter_ops->adapter_alloc_bo(device, resource, sub_resource_idx, &addr))
++            {
++                if (resource->type == WINED3D_RTYPE_BUFFER && wined3d_heap_upload_enabled())
++                    goto heap_upload;
+                 return false;
++            }
+ 
+             /* Limit NOOVERWRITE maps to buffers for now; there are too many
+              * ways that a texture can be invalidated to even count. */
+@@ -3196,6 +3216,8 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+         if (!map_ptr)
+         {
+             assert(flags & WINED3D_MAP_NOOVERWRITE);
++            if (resource->type == WINED3D_RTYPE_BUFFER && wined3d_heap_upload_enabled())
++                goto heap_upload;
+             WARN_(d3d_perf)("Not accelerating a NOOVERWRITE map because the sub-resource has no valid address.\n");
+             return false;
+         }
+@@ -3226,6 +3248,7 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+         return true;
+     }
+ 
++heap_upload:
+     get_map_pitch(format, box, map_desc, &size);
+ 
+     if (!(map_desc->data = malloc(size)))
+@@ -3236,6 +3259,9 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+     client->mapped_upload.addr.buffer_object = 0;
+     client->mapped_upload.addr.addr = map_desc->data;
+     client->mapped_upload.flags = UPLOAD_BO_UPLOAD_ON_UNMAP | UPLOAD_BO_FREE_ON_UNMAP;
++    if (resource->type == WINED3D_RTYPE_BUFFER && (flags & WINED3D_MAP_NOOVERWRITE)
++            && !(flags & WINED3D_MAP_DISCARD) && wined3d_heap_upload_enabled())
++        client->mapped_upload.flags |= UPLOAD_BO_NOOVERWRITE;
+     client->mapped_box = *box;
+     return true;
+ }
+@@ -3351,6 +3377,8 @@ static void *wined3d_cs_queue_require_space(struct wined3d_cs_queue *queue, size
+         assert(!head);
+     }
+ 
++    unsigned int full_spins = 0;
++
+     for (;;)
+     {
+         ULONG tail = (*(volatile ULONG *)&queue->tail) & WINED3D_CS_QUEUE_MASK;
+@@ -3369,9 +3397,12 @@ static void *wined3d_cs_queue_require_space(struct wined3d_cs_queue *queue, size
+         if (new_pos < tail && new_pos)
+             break;
+ 
++        ++full_spins;
+         TRACE_(d3d_perf)("Waiting for free space. Head %lu, tail %lu, packet size %Iu.\n",
+                 head, tail, packet_size);
+     }
++    if (full_spins && wined3d_wait_stats_on)
++        wined3d_wait_stats_add(WINED3D_WAIT_FULL, 0, queue == &cs->queue[WINED3D_CS_QUEUE_MAP], full_spins);
+ 
+     packet = (struct wined3d_cs_packet *)&queue->data[head];
+     packet->size = size;
+@@ -3400,6 +3431,8 @@ static void wined3d_cs_mt_finish(struct wined3d_device_context *context, enum wi
+     TRACE_(d3d_perf)("Waiting for queue %u to be empty.\n", queue_id);
+     while (cs->queue[queue_id].head != *(volatile ULONG *)&cs->queue[queue_id].tail)
+         wined3d_pause(&spin_count);
++    if (wined3d_wait_stats_on)
++        wined3d_wait_stats_add(WINED3D_WAIT_FINISH, (ULONG_PTR)__builtin_return_address(0), queue_id, spin_count);
+     TRACE_(d3d_perf)("Queue is now empty.\n");
+ }
+ 
+@@ -4729,3 +4762,80 @@ ULONG CDECL wined3d_command_list_decref(struct wined3d_command_list *list)
+ 
+     return refcount;
+ }
++
++/* WINE_D3D_WAIT_STATS=1 (Empire Earth tools, tools/wined3d-wait-stats): waits for the CS thread. */
++int wined3d_wait_stats_on = -1;
++
++struct wined3d_wait_stat
++{
++    unsigned int kind, type, calls, waited, spins, yields;
++    ULONG_PTR where;
++};
++
++static struct wined3d_wait_stat wined3d_wait_stats[24];
++static DWORD wined3d_wait_stats_time;
++static ULONG_PTR wined3d_wait_stats_base;
++
++void wined3d_wait_stats_add(unsigned int kind, ULONG_PTR where, unsigned int type, unsigned int spins)
++{
++    static const char *const names[] = {"?", "idle", "finish", "full"};
++    struct wined3d_wait_stat *s;
++    DWORD now;
++    unsigned int i;
++
++    if (wined3d_wait_stats_on < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_D3D_WAIT_STATS", value, sizeof(value));
++
++        wined3d_wait_stats_on = len && len < sizeof(value) && value[0] != '0';
++        if (!wined3d_wait_stats_on)
++            return;
++        wined3d_wait_stats_base = (ULONG_PTR)GetModuleHandleW(L"wined3d.dll");
++        wined3d_wait_stats_time = GetTickCount();
++        ERR("WINE_D3D_WAIT_STATS: counting waits for the CS thread, module base %#Ix.\n", wined3d_wait_stats_base);
++    }
++    if (!wined3d_wait_stats_on)
++        return;
++
++    if (kind == WINED3D_WAIT_FINISH)
++        where -= wined3d_wait_stats_base;
++    for (i = 0; i < ARRAY_SIZE(wined3d_wait_stats) - 1 && wined3d_wait_stats[i].kind; ++i)
++    {
++        s = &wined3d_wait_stats[i];
++        if (s->kind == kind && s->where == where && s->type == type)
++            break;
++    }
++    s = &wined3d_wait_stats[i];
++    if (!s->kind)
++    {
++        s->kind = kind;
++        s->where = where;
++        s->type = type;
++    }
++    ++s->calls;
++    if (spins)
++        ++s->waited;
++    s->spins += spins;
++    if (kind != WINED3D_WAIT_FULL && spins >= WINED3D_PAUSE_SPIN_COUNT)
++        s->yields += spins - WINED3D_PAUSE_SPIN_COUNT + 1;
++
++    now = GetTickCount();
++    if (now - wined3d_wait_stats_time < 1000)
++        return;
++    for (i = 0; i < ARRAY_SIZE(wined3d_wait_stats) && wined3d_wait_stats[i].kind; ++i)
++    {
++        s = &wined3d_wait_stats[i];
++        if (s->kind == WINED3D_WAIT_IDLE)
++            ERR("WINE_D3D_WAIT_STATS ms=%lu idle line=%Iu type=%u calls=%u waited=%u spins=%u yields=%u\n",
++                    now - wined3d_wait_stats_time, s->where, s->type, s->calls, s->waited, s->spins, s->yields);
++        else if (s->kind == WINED3D_WAIT_FINISH)
++            ERR("WINE_D3D_WAIT_STATS ms=%lu finish caller=wined3d+%#Ix queue=%u calls=%u waited=%u spins=%u yields=%u\n",
++                    now - wined3d_wait_stats_time, s->where, s->type, s->calls, s->waited, s->spins, s->yields);
++        else
++            ERR("WINE_D3D_WAIT_STATS ms=%lu %s queue=%u calls=%u waited=%u spins=%u yields=%u\n",
++                    now - wined3d_wait_stats_time, names[s->kind], s->type, s->calls, s->waited, s->spins, s->yields);
++    }
++    memset(wined3d_wait_stats, 0, sizeof(wined3d_wait_stats));
++    wined3d_wait_stats_time = now;
++}
+diff --git a/dlls/wined3d/device.c b/dlls/wined3d/device.c
+index 7d03601..4e6dd2a 100644
+--- a/dlls/wined3d/device.c
++++ b/dlls/wined3d/device.c
+@@ -4390,6 +4390,22 @@ HRESULT CDECL wined3d_device_context_copy_sub_resource_region(struct wined3d_dev
+     return WINED3D_OK;
+ }
+ 
++/* WINE_DDRAW_SYSMEM_SHADOW: accept full updates of CPU-only 2D textures (ddraw system memory
++ * surface copies). The CS path stores them in system memory. */
++static BOOL wined3d_cpu_update_enabled(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_SYSMEM_SHADOW", value, sizeof(value));
++
++        enabled = len && len < sizeof(value) && value[0] == '1';
++    }
++    return enabled;
++}
++
+ void CDECL wined3d_device_context_update_sub_resource(struct wined3d_device_context *context,
+         struct wined3d_resource *resource, unsigned int sub_resource_idx, const struct wined3d_box *box,
+         const void *data, unsigned int row_pitch, unsigned int depth_pitch, unsigned int flags)
+@@ -4403,7 +4419,8 @@ void CDECL wined3d_device_context_update_sub_resource(struct wined3d_device_cont
+     if (flags)
+         FIXME("Ignoring flags %#x.\n", flags);
+ 
+-    if (!(resource->access & WINED3D_RESOURCE_ACCESS_GPU))
++    if (!(resource->access & WINED3D_RESOURCE_ACCESS_GPU)
++            && !(!box && resource->type == WINED3D_RTYPE_TEXTURE_2D && wined3d_cpu_update_enabled()))
+     {
+         WARN("Resource %p is not GPU accessible.\n", resource);
+         return;
+@@ -5566,6 +5583,17 @@ HRESULT wined3d_device_init(struct wined3d_device *device, struct wined3d *wined
+     }
+ 
+     device->max_frame_latency = 3;
++    {
++        /* WINE_D3D_MAX_FRAME_LATENCY: presents the application may queue ahead of the CS thread. */
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_D3D_MAX_FRAME_LATENCY", value, sizeof(value));
++
++        if (len && len < sizeof(value) && atoi(value) >= 1 && atoi(value) <= 16)
++        {
++            device->max_frame_latency = atoi(value);
++            ERR("WINE_D3D_MAX_FRAME_LATENCY: %u.\n", device->max_frame_latency);
++        }
++    }
+ 
+     if (!(device->cs = wined3d_cs_create(device, levels, level_count)))
+     {
+diff --git a/dlls/wined3d/wined3d_private.h b/dlls/wined3d/wined3d_private.h
+index cb1ca03..799938d 100644
+--- a/dlls/wined3d/wined3d_private.h
++++ b/dlls/wined3d/wined3d_private.h
+@@ -2494,6 +2494,7 @@ bool wined3d_driver_info_init(struct wined3d_driver_info *driver_info,
+ #define UPLOAD_BO_UPLOAD_ON_UNMAP   0x1
+ #define UPLOAD_BO_RENAME_ON_UNMAP   0x2
+ #define UPLOAD_BO_FREE_ON_UNMAP     0x4
++#define UPLOAD_BO_NOOVERWRITE       0x8
+ 
+ struct upload_bo
+ {
+@@ -3863,7 +3864,14 @@ static inline BOOL wined3d_ge_wrap(ULONG x, ULONG y)
+ }
+ C_ASSERT(WINED3D_CS_QUEUE_SIZE < UINT_MAX / 4);
+ 
+-static inline void wined3d_resource_wait_idle(const struct wined3d_resource *resource)
++/* WINE_D3D_WAIT_STATS=1: count the application thread's waits for the CS thread (Empire Earth tools). */
++#define WINED3D_WAIT_IDLE 1
++#define WINED3D_WAIT_FINISH 2
++#define WINED3D_WAIT_FULL 3
++extern int wined3d_wait_stats_on;
++void wined3d_wait_stats_add(unsigned int kind, ULONG_PTR where, unsigned int type, unsigned int spins);
++
++static inline void wined3d_resource_wait_idle_at(const struct wined3d_resource *resource, unsigned int line)
+ {
+     const struct wined3d_cs *cs = resource->device->cs;
+     ULONG access_time, tail, head;
+@@ -3908,7 +3916,10 @@ static inline void wined3d_resource_wait_idle(const struct wined3d_resource *res
+ 
+         wined3d_pause(&spin_count);
+     }
++    if (wined3d_wait_stats_on)
++        wined3d_wait_stats_add(WINED3D_WAIT_IDLE, line, resource->type, spin_count);
+ }
++#define wined3d_resource_wait_idle(resource) wined3d_resource_wait_idle_at(resource, __LINE__)
+ 
+ struct wined3d_buffer
+ {
+diff --git a/dlls/winewayland.drv/wayland_surface.c b/dlls/winewayland.drv/wayland_surface.c
+index e02028a..7f8f0d2 100644
+--- a/dlls/winewayland.drv/wayland_surface.c
++++ b/dlls/winewayland.drv/wayland_surface.c
+@@ -685,6 +685,17 @@ static void wayland_surface_reconfigure_size(struct wayland_surface *surface,
+  *
+  * Reconfigures the subsurface covering the client area.
+  */
++static BOOL wayland_client_on_top(void)
++{
++    static int enabled = -1;
++    if (enabled < 0)
++    {
++        const char *v = getenv("WINE_WAYLAND_CLIENT_ON_TOP");
++        enabled = v && *v && *v != '0';
++    }
++    return enabled;
++}
++
+ static void wayland_surface_reconfigure_client(struct wayland_surface *surface,
+                                                struct wayland_client_surface *client,
+                                                const RECT *client_rect)
+@@ -699,7 +710,8 @@ static void wayland_surface_reconfigure_client(struct wayland_surface *surface,
+     if (client->wl_subsurface)
+     {
+         wl_subsurface_set_position(client->wl_subsurface, rect.left, rect.top);
+-        wl_subsurface_place_above(client->wl_subsurface, surface->wl_surface);
++        if (!wayland_client_on_top())
++            wl_subsurface_place_above(client->wl_subsurface, surface->wl_surface);
+     }
+ 
+     if (rect.left != rect.right && rect.top != rect.bottom)
+@@ -1202,11 +1214,15 @@ static void wayland_client_surface_present(struct client_surface *client, HDC hd
+     HWND hwnd = client->hwnd, toplevel = client->toplevel;
+     struct wayland_surface *wayland_surface;
+     struct wayland_win_data *data;
++    BOOL raise = FALSE;
+ 
+     if (!(data = wayland_win_data_get(toplevel))) return;
+ 
+     if ((wayland_surface = data->wayland_surface))
+     {
++        /* last_client is the client whose subsurface was created last (the top one). */
++        if (wayland_client_on_top() && wayland_surface->last_client != surface)
++            raise = surface->wl_subsurface != NULL;
+         wayland_surface_ensure_contents(wayland_surface);
+ 
+         /* Handle any processed configure request, to ensure the related
+@@ -1221,6 +1237,14 @@ static void wayland_client_surface_present(struct client_surface *client, HDC hd
+ 
+     wayland_win_data_release(data);
+ 
++    if (raise)
++    {
++        /* Re-create the subsurface: a new subsurface is stacked above all its siblings. */
++        TRACE("raising %s\n", debugstr_client_surface(client));
++        wayland_client_surface_attach(surface, NULL, NULL);
++        wayland_client_surface_attach(surface, toplevel, &client->monitor_rect);
++    }
++
+     set_client_surface(hwnd, surface);
+ }
+ 
+@@ -1315,6 +1339,8 @@ void wayland_client_surface_attach(struct wayland_client_surface *client, HWND t
+ 
+         /* Present contents independently of the parent surface. */
+         wl_subsurface_set_desync(client->wl_subsurface);
++        /* A new subsurface is stacked on top of its siblings. */
++        surface->last_client = client;
+ 
+         client->toplevel = toplevel;
+     }
+diff --git a/dlls/winewayland.drv/waylanddrv.h b/dlls/winewayland.drv/waylanddrv.h
+index 303efce..cecbd9a 100644
+--- a/dlls/winewayland.drv/waylanddrv.h
++++ b/dlls/winewayland.drv/waylanddrv.h
+@@ -305,6 +305,7 @@ struct wayland_surface
+     struct wayland_window_config window;
+     int content_width, content_height;
+     HCURSOR hcursor;
++    void *last_client; /* client surface that presented last (compared only, never dereferenced) */
+ };
+ 
+ /**********************************************************************
