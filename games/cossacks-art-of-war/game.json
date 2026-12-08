@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "slug": "cossacks-art-of-war",
+  "short_id": "caow",
+  "title": "Cossacks: The Art of War",
+  "wrapper": {
+    "version": "0.1.0",
+    "status": "in-progress",
+    "phase": "4 - Refinement (preliminary wrapper)",
+    "updated": "2026-12-07",
+    "public_repo": null,
+    "changelog": "CHANGELOG.md"
+  },
+  "gog_products": [
+    {
+      "product_id": "1207662823",
+      "title": "Cossacks - Art Of War",
+      "gog_build_id": null,
+      "gog_version": "2.1.0.13",
+      "installer": {
+        "kind": "offline",
+        "gog_installer_build": null,
+        "format": "Inno Setup 5.5.0 unicode (innoextract 1.9 --gog)",
+        "files": [
+          {
+            "name": "setup_cossacks_art_of_war_2.1.0.13.exe",
+            "bytes": 237844672,
+            "sha256": "1bc04d8bb95cecaf3f224fa9e627edf9b357bee49056ae502bdb0924fff36427"
+          }
+        ]
+      },
+      "main_exe": "dmcr.exe"
+    }
+  ],
+  "targets": [
+    {
+      "device": "pi4",
+      "ram_gb": 4,
+      "resolution": "1280x800 display mode (16:10 screen), scaled to the whole screen by the monitor",
+      "config": "Hangover 11.16 + WowBox64 (BOX64_DYNAREC_CALLRET=1), cnc-ddraw 7.1.0.0 as mdraw.dll, borderless full screen, singlecpu=false, play.sh --res auto",
+      "fps": {
+        "typical": 24.0,
+        "low": 21.8,
+        "scene": "Real game frames counted with wf-recorder (cnc-ddraw re-presents frames, so a HUD reads ~60). Credits battle (hundreds of units) 24.0 and 23.3; live 5-player skirmish 21.8 early game, 26.6 mid game. Same battle at native 2240x1400: 11.0."
+      },
+      "rating": null,
+      "tested": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5"
+      ],
+      "result": "Workshop experiments 27-48: skirmish, save and load, mouse alignment, display mode restored after exit and after a crash. Not yet: campaign mission on this setup, long session, human play-test.",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi4-caow.env"
+    }
+  ],
+  "notes": {
+    "summary": "Cossacks: The Art of War on Hangover 11.16 with WowBox64 and cnc-ddraw, borderless full screen. play.sh lowers the display mode to 1280 wide while the game runs (the picture size is the cost on a Pi 4) and restores it afterwards.",
+    "known_issues": [
+      "Sound is off: with sound on it crackled. Delete HKCU\\Software\\Wine\\Drivers Audio in the game's Wine prefix to try it.",
+      "About a minute of black screen at start before the main menu.",
+      "The game's own Options > Video Resolution choice is replaced by play.sh's --res on every start.",
+      "Desktop icons may rearrange while the display mode is lowered; they return when the game ends."
+    ],
+    "tips": [
+      "Press F12 in a match for the game menu (save, load, quit); Escape does not open it.",
+      "A Pi 5 can try a larger mode: play.sh --res 1440x900, 1680x1050 or 1920x1080, or --res native."
+    ]
+  },
+  "requirements": {
+    "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages",
+    "disk_gb": 1.5,
+    "tested_on": "Raspberry Pi 4 Model B (4 GB), Debian 13 trixie, Hangover 11.16",
+    "setup_time": null
+  },
+  "stack": {
+    "emulation": "Hangover 11.16 (system install) with WowBox64 back-end (HODLL=wowbox64.dll, BOX64_DYNAREC_CALLRET=1)",
+    "wine": "Hangover 11.16 (win64 prefix <game home>/prefixes/hangover)",
+    "graphics": "cnc-ddraw 7.1.0.0 installed as mdraw.dll (OpenGL, Bilinear), borderless full screen",
+    "mesa": "System Mesa",
+    "own_components": [
+      {
+        "name": "cnc-ddraw config",
+        "kind": "ddraw.ini",
+        "source": "config/cnc-ddraw/ddraw.ini"
+      }
+    ]
+  },
+  "depends_on": [
+    {
+      "project": "system",
+      "path": "/usr (hangover-wine 11.16, hangover-wowbox64)",
+      "what": "Hangover 11.16 with its WowBox64 back-end, installed by setup.sh from the official release if missing"
+    }
+  ],
+  "provides": [],
+  "entry_points": {
+    "setup": "scripts/pi/setup.sh",
+    "setup_interface": 1,
+    "setup_options": [],
+    "play": "scripts/pi/play.sh",
+    "play_options": [
+      {
+        "option": "--fps",
+        "label": "FPS counter",
+        "help": "Mesa's counter; it counts presents (~60), not game frames"
+      },
+      {
+        "type": "choice",
+        "id": "res",
+        "label": "Resolution",
+        "default": "auto",
+        "help": "Display mode while the game runs; the monitor scales it to the whole screen. Larger is sharper and slower.",
+        "choices": [
+          {
+            "value": "auto",
+            "label": "1280 wide (Pi 4)",
+            "args": []
+          },
+          {
+            "value": "1440x900",
+            "label": "1440x900",
+            "args": [
+              "--res=1440x900"
+            ]
+          },
+          {
+            "value": "1680x1050",
+            "label": "1680x1050 (Pi 5)",
+            "args": [
+              "--res=1680x1050"
+            ]
+          },
+          {
+            "value": "1920x1080",
+            "label": "1920x1080 (Pi 5)",
+            "args": [
+              "--res=1920x1080"
+            ]
+          },
+          {
+            "value": "native",
+            "label": "Screen's own mode",
+            "args": [
+              "--res=native"
+            ]
+          }
+        ]
+      }
+    ],
+    "uninstall": "scripts/pi/uninstall.sh",
+    "desktop": [
+      "config/desktop/Cossacks-Art-of-War.desktop"
+    ]
+  }
+}
