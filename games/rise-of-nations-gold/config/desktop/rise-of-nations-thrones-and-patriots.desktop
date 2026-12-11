@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Rise of Nations: Thrones and Patriots
+Comment=Rise of Nations with the Thrones and Patriots expansion
+Exec=@GAME_HOME@/scripts/pi/play.sh --expansion
+Icon=@GAME_HOME@/game/icon1.ico
+Terminal=false
+Categories=Game;StrategyGame;

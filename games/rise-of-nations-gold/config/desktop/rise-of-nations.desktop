@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Rise of Nations
+Comment=Rise of Nations (base game)
+Exec=@GAME_HOME@/scripts/pi/play.sh
+Icon=@GAME_HOME@/game/icon1.ico
+Terminal=false
+Categories=Game;StrategyGame;

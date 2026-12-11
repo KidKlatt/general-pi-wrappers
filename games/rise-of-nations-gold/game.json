@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "slug": "rise-of-nations-gold",
+  "short_id": "ron",
+  "title": "Rise of Nations: Gold Edition",
+  "wrapper": {
+    "version": "0.9.0",
+    "status": "playable",
+    "phase": "Beta: base game and Thrones and Patriots played on a Pi 5; base game runs on a Pi 4",
+    "updated": "2026-12-11",
+    "public_repo": null,
+    "changelog": "CHANGELOG.md"
+  },
+  "gog_products": [],
+  "iso_sources": [
+    {
+      "title": "Rise of Nations: Gold Edition",
+      "volume_label": "RONGOLD1",
+      "format": "iso",
+      "files": [
+        {
+          "name": "CD [RONGOLD1].iso",
+          "bytes": 598581248,
+          "sha256": "0089cd3ff686b825d428561c9a4a116853aeefd9822a18153d179c9061f19569"
+        },
+        {
+          "name": "CD [RONGOLD2].iso",
+          "bytes": 522156032,
+          "sha256": "734dd9d6b9f9d871d469d17acadb2a63b9547c2076012bfebe0ef4daa44c919d"
+        }
+      ],
+      "user_files": [
+        {
+          "name": "nations.exe",
+          "what": "patched executable of the base game"
+        },
+        {
+          "name": "patriots.exe",
+          "what": "patched executable of Thrones and Patriots"
+        }
+      ],
+      "main_exe": "nations.exe",
+      "expansion_exe": "patriots.exe",
+      "notes": "Not sold on GOG. Both images of the user's own 2-CD Gold Edition (volume labels RONGOLD1 and RONGOLD2) and the two patched executables are required; the wrapper does not supply any of them."
+    }
+  ],
+  "targets": [
+    {
+      "device": "pi5",
+      "ram_gb": 8,
+      "resolution": "1920x1080",
+      "config": "default setup (config/profile-play.env)",
+      "fps": {
+        "typical": 43,
+        "low": 9,
+        "scene": "Base game, worst case: Quick Battle with 7 Toughest computer nations on a Big Huge map, infinite resources, all technologies, nukes; mean of four 2-minute blocks (47.8, 58.7, 45.2, 19.6), lowest reading 9.4. A small saved game runs at the 60 FPS display limit. Thrones and Patriots with the same battle: 2-minute blocks from 55 down to 24"
+      },
+      "tested": [
+        "menus",
+        "quick battle",
+        "Thrones and Patriots",
+        "save/load"
+      ],
+      "rating": "playable",
+      "result": "A person played Thrones and Patriots through on the Pi 5 and was happy with it. Sound was not checked separately.",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland, 4 KB-page kernel (kernel8.img)",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi-ron.env"
+    },
+    {
+      "device": "pi4",
+      "ram_gb": 4,
+      "resolution": "1280x768, scaled to the display by the compositor",
+      "config": "default setup (config/profile-play.env)",
+      "fps": {
+        "typical": 18,
+        "low": null,
+        "scene": "Base game, small saved game early on: 18.4 over one minute (22.2 over two minutes in an earlier run without the terrain fix)"
+      },
+      "tested": [
+        "menus",
+        "save/load"
+      ],
+      "rating": null,
+      "result": "The base game runs and draws correctly. No large battle measured; Thrones and Patriots not tried.",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi-ron.env"
+    }
+  ],
+  "notes": {
+    "summary": "Beta. Rise of Nations and Thrones and Patriots, full screen on a private Hangover 11.16 + FEX with five Wine files rebuilt from source. Not a GOG game: you supply images of your two discs (RONGOLD1, RONGOLD2) AND patched nations.exe and patriots.exe; the setup needs all four files, plus your product keys at the first start.",
+    "known_issues": [
+      "Very large battles slow down late in the game (about 20 FPS on a Pi 5 with 8 nations at war).",
+      "Intro movies are skipped.",
+      "On a Pi 4 the main menu takes about 6 minutes to appear (about 75 seconds on a Pi 5), and Thrones and Patriots has not been tried there.",
+      "One custom World War 2 scenario stops with 'INDEXBUFFER BAD THING'; cause not found.",
+      "Multiplayer has not been tried.",
+      "Needs the Wayland desktop (labwc); X11 sessions are not supported."
+    ],
+    "tips": [
+      "Put both .iso files and both patched .exe files in the same folder.",
+      "At the first start each game shows its product key dialog, then the licence.",
+      "A black screen at the start is a skipped movie: press Escape. Press Return at the title screen.",
+      "Change the resolution in the game's options; 1280x768 is the default."
+    ]
+  },
+  "requirements": {
+    "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+    "disk_gb": 10,
+    "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
+    "setup_time": "about 7 minutes on a Pi 5; not timed on a Pi 4"
+  },
+  "stack": {
+    "track": "hangover",
+    "wine": "Hangover 11.16, private copy in <home>/hangover (unpacked from the official release by setup.sh), with five files rebuilt from Hangover's Wine source (tag hangover-11.16) and patches/wine-hangover-11.16-ron.patch: aarch64 opengl32.so, winewayland.so and wineserver (gcc), i386 wined3d.dll and opengl32.dll (llvm-mingw 20261117)",
+    "emulator": "FEX (hangover-libwow64fex 11.16)",
+    "renderer": "Direct3D 8 -> WineD3D -> OpenGL (V3D), Wine Wayland driver, compositor scales to the display"
+  },
+  "depends_on": [],
+  "provides": [],
+  "entry_points": {
+    "setup": "scripts/pi/setup.sh",
+    "setup_interface": 1,
+    "setup_options": [],
+    "play": "scripts/pi/play.sh",
+    "play_options": [
+      {
+        "type": "choice",
+        "id": "edition",
+        "label": "Game",
+        "help": "Which of the two games to start",
+        "default": "base",
+        "choices": [
+          {
+            "value": "base",
+            "label": "Rise of Nations",
+            "args": []
+          },
+          {
+            "value": "expansion",
+            "label": "Thrones and Patriots",
+            "args": [
+              "--expansion"
+            ]
+          }
+        ]
+      },
+      {
+        "option": "--fps",
+        "label": "FPS counter",
+        "help": "Mesa's frame-rate counter in the top left corner"
+      }
+    ],
+    "uninstall": "scripts/pi/uninstall.sh",
+    "desktop": [
+      "config/desktop/rise-of-nations.desktop",
+      "config/desktop/rise-of-nations-thrones-and-patriots.desktop"
+    ]
+  }
+}
