@@ -58,6 +58,9 @@ def problems(game: dict, folder: str) -> list[str]:
                     out.append(f"iso_sources[{i}].files entries need name and integer bytes")
                 if not isinstance(f, dict) or not re.fullmatch(r"[0-9a-f]{64}", f.get("sha256", "")):
                     out.append(f"bad sha256 for {f.get('name') if isinstance(f, dict) else 'iso_sources'}")
+        for f in (s.get("user_files") or []) if isinstance(s, dict) else []:
+            if not (isinstance(f, dict) and f.get("name") and f.get("what")):
+                out.append(f"iso_sources[{i}].user_files entries need name and what")
     out += interface_problems(game.get("entry_points", {}), ROOT / "games" / folder)
     out += info_problems(game)
     return out
@@ -206,13 +209,16 @@ def build() -> tuple[dict, list[str]]:
                 if pid in seen:
                     errors.append(f"{folder}: product {pid} already claimed by {seen[pid]}")
                 seen[pid] = folder
-                products.append({
+                product = {
                     "product_id": pid,
                     "title": s.get("title") if isinstance(s, dict) else None,
                     "gog_build_id": None,
                     "gog_installer_build": None,
                     "files": s.get("files", []) if isinstance(s, dict) else [],
-                })
+                }
+                if isinstance(s, dict) and s.get("user_files"):
+                    product["user_files"] = s["user_files"]
+                products.append(product)
         version = game.get("wrapper", {}).get("version")
         ep = game.get("entry_points", {})
         notes = game.get("notes", {})

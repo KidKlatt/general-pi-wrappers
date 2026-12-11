@@ -1,0 +1,1556 @@
+diff --git a/dlls/opengl32/unix_thunks.c b/dlls/opengl32/unix_thunks.c
+index 5c8d434..c82b9bb 100644
+--- a/dlls/opengl32/unix_thunks.c
++++ b/dlls/opengl32/unix_thunks.c
+@@ -32994,6 +32994,7 @@ static NTSTATUS wow64_gl_glGetTexImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetTexImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetTexImage( params->target, params->level, params->format, params->type, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -34727,6 +34728,7 @@ static NTSTATUS wow64_gl_glReadPixels( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glReadPixels) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     resolve_default_fbo( teb, TRUE );
+     wrap_glReadPixels( teb, params->x, params->y, params->width, params->height, params->format, params->type, ULongToPtr(params->pixels), funcs->p_glReadPixels );
+     return STATUS_SUCCESS;
+@@ -38600,6 +38602,7 @@ static NTSTATUS wow64_ext_glBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_sub_data( teb, params->target, 0, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     funcs->p_glBufferSubData( params->target, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -38617,6 +38620,7 @@ static NTSTATUS wow64_ext_glBufferSubDataARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glBufferSubDataARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_sub_data( teb, params->target, 0, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     funcs->p_glBufferSubDataARB( params->target, (GLintptrARB)ULongToPtr(params->offset), (GLsizeiptrARB)ULongToPtr(params->size), ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -38762,6 +38766,7 @@ static NTSTATUS wow64_ext_glClearBufferData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearBufferData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, params->target, 0 );
+     funcs->p_glClearBufferData( params->target, params->internalformat, params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -38782,6 +38787,7 @@ static NTSTATUS wow64_ext_glClearBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, params->target, 0 );
+     funcs->p_glClearBufferSubData( params->target, params->internalformat, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -39003,6 +39009,7 @@ static NTSTATUS wow64_ext_glClearNamedBufferData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearNamedBufferData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->buffer );
+     funcs->p_glClearNamedBufferData( params->buffer, params->internalformat, params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -39021,6 +39028,7 @@ static NTSTATUS wow64_ext_glClearNamedBufferDataEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearNamedBufferDataEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->buffer );
+     funcs->p_glClearNamedBufferDataEXT( params->buffer, params->internalformat, params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -39041,6 +39049,7 @@ static NTSTATUS wow64_ext_glClearNamedBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearNamedBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->buffer );
+     funcs->p_glClearNamedBufferSubData( params->buffer, params->internalformat, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -39061,6 +39070,7 @@ static NTSTATUS wow64_ext_glClearNamedBufferSubDataEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glClearNamedBufferSubDataEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->buffer );
+     funcs->p_glClearNamedBufferSubDataEXT( params->buffer, params->internalformat, (GLsizeiptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), params->format, params->type, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -41086,6 +41096,7 @@ static NTSTATUS wow64_ext_glCopyBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glCopyBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, params->writeTarget, 0 );
+     funcs->p_glCopyBufferSubData( params->readTarget, params->writeTarget, (GLintptr)ULongToPtr(params->readOffset), (GLintptr)ULongToPtr(params->writeOffset), (GLsizeiptr)ULongToPtr(params->size) );
+     return STATUS_SUCCESS;
+ }
+@@ -41416,6 +41427,7 @@ static NTSTATUS wow64_ext_glCopyNamedBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glCopyNamedBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->writeBuffer );
+     funcs->p_glCopyNamedBufferSubData( params->readBuffer, params->writeBuffer, (GLintptr)ULongToPtr(params->readOffset), (GLintptr)ULongToPtr(params->writeOffset), (GLsizeiptr)ULongToPtr(params->size) );
+     return STATUS_SUCCESS;
+ }
+@@ -47452,6 +47464,7 @@ static NTSTATUS wow64_ext_glGetCompressedMultiTexImageEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedMultiTexImageEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedMultiTexImageEXT( params->texunit, params->target, params->lod, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -47468,6 +47481,7 @@ static NTSTATUS wow64_ext_glGetCompressedTexImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTexImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTexImage( params->target, params->level, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -47484,6 +47498,7 @@ static NTSTATUS wow64_ext_glGetCompressedTexImageARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTexImageARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTexImageARB( params->target, params->level, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -47501,6 +47516,7 @@ static NTSTATUS wow64_ext_glGetCompressedTextureImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTextureImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTextureImage( params->texture, params->level, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -47518,6 +47534,7 @@ static NTSTATUS wow64_ext_glGetCompressedTextureImageEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTextureImageEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTextureImageEXT( params->texture, params->target, params->lod, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -47541,6 +47558,7 @@ static NTSTATUS wow64_ext_glGetCompressedTextureSubImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetCompressedTextureSubImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetCompressedTextureSubImage( params->texture, params->level, params->xoffset, params->yoffset, params->zoffset, params->width, params->height, params->depth, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -49127,6 +49145,7 @@ static NTSTATUS wow64_ext_glGetMultiTexImageEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetMultiTexImageEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetMultiTexImageEXT( params->texunit, params->target, params->level, params->format, params->type, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -51760,6 +51779,7 @@ static NTSTATUS wow64_ext_glGetTextureImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetTextureImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetTextureImage( params->texture, params->level, params->format, params->type, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -51779,6 +51799,7 @@ static NTSTATUS wow64_ext_glGetTextureImageEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetTextureImageEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetTextureImageEXT( params->texture, params->target, params->level, params->format, params->type, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -52038,6 +52059,7 @@ static NTSTATUS wow64_ext_glGetTextureSubImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetTextureSubImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetTextureSubImage( params->texture, params->level, params->xoffset, params->yoffset, params->zoffset, params->width, params->height, params->depth, params->format, params->type, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -53265,6 +53287,7 @@ static NTSTATUS wow64_ext_glGetnCompressedTexImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetnCompressedTexImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetnCompressedTexImage( params->target, params->lod, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -53282,6 +53305,7 @@ static NTSTATUS wow64_ext_glGetnCompressedTexImageARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetnCompressedTexImageARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetnCompressedTexImageARB( params->target, params->lod, params->bufSize, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -53683,6 +53707,7 @@ static NTSTATUS wow64_ext_glGetnTexImage( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetnTexImage) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetnTexImage( params->target, params->level, params->format, params->type, params->bufSize, ULongToPtr(params->pixels) );
+     return STATUS_SUCCESS;
+ }
+@@ -53702,6 +53727,7 @@ static NTSTATUS wow64_ext_glGetnTexImageARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glGetnTexImageARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glGetnTexImageARB( params->target, params->level, params->format, params->type, params->bufSize, ULongToPtr(params->img) );
+     return STATUS_SUCCESS;
+ }
+@@ -60416,6 +60442,7 @@ static NTSTATUS wow64_ext_glNamedBufferSubData( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glNamedBufferSubData) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_sub_data( teb, 0, params->buffer, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     funcs->p_glNamedBufferSubData( params->buffer, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -60433,6 +60460,7 @@ static NTSTATUS wow64_ext_glNamedBufferSubDataEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glNamedBufferSubDataEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_sub_data( teb, 0, params->buffer, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     funcs->p_glNamedBufferSubDataEXT( params->buffer, (GLintptr)ULongToPtr(params->offset), (GLsizeiptr)ULongToPtr(params->size), ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -60451,6 +60479,7 @@ static NTSTATUS wow64_ext_glNamedCopyBufferSubDataEXT( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glNamedCopyBufferSubDataEXT) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, 0, params->writeBuffer );
+     funcs->p_glNamedCopyBufferSubDataEXT( params->readBuffer, params->writeBuffer, (GLintptr)ULongToPtr(params->readOffset), (GLintptr)ULongToPtr(params->writeOffset), (GLsizeiptr)ULongToPtr(params->size) );
+     return STATUS_SUCCESS;
+ }
+@@ -66407,6 +66436,7 @@ static NTSTATUS wow64_ext_glReadnPixels( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glReadnPixels) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glReadnPixels( params->x, params->y, params->width, params->height, params->format, params->type, params->bufSize, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+@@ -66428,6 +66458,7 @@ static NTSTATUS wow64_ext_glReadnPixelsARB( void *args )
+     TEB *teb = get_teb64( params->teb );
+     const struct opengl_funcs *funcs = teb->glTable;
+     if (!funcs->p_glReadnPixelsARB) return STATUS_NOT_IMPLEMENTED;
++    wow64_buffer_gpu_write( teb, GL_PIXEL_PACK_BUFFER, 0 );
+     funcs->p_glReadnPixelsARB( params->x, params->y, params->width, params->height, params->format, params->type, params->bufSize, ULongToPtr(params->data) );
+     return STATUS_SUCCESS;
+ }
+diff --git a/dlls/opengl32/unix_thunks.h b/dlls/opengl32/unix_thunks.h
+index deb1696..b0a2c2a 100644
+--- a/dlls/opengl32/unix_thunks.h
++++ b/dlls/opengl32/unix_thunks.h
+@@ -40,6 +40,8 @@ extern BOOL wrap_wglMakeContextCurrentARB( TEB *teb, HDC hDrawDC, HDC hReadDC, H
+ 
+ #ifdef _WIN64
+ extern void wow64_glBufferAttachMemoryNV( TEB *teb, GLenum target, GLuint memory, GLuint64 offset, PFN_glBufferAttachMemoryNV func );
++extern void wow64_buffer_gpu_write( TEB *teb, GLenum target, GLuint name );
++extern void wow64_buffer_sub_data( TEB *teb, GLenum target, GLuint name, GLintptr offset, GLsizeiptr size, const void *data );
+ extern void wow64_glBufferData( TEB *teb, GLenum target, GLsizeiptr size, const void *data, GLenum usage, PFN_glBufferData func );
+ extern void wow64_glBufferStorage( TEB *teb, GLenum target, GLsizeiptr size, const void *data, GLbitfield flags, PFN_glBufferStorage func );
+ extern void wow64_glBufferStorageMemEXT( TEB *teb, GLenum target, GLsizeiptr size, GLuint memory, GLuint64 offset, PFN_glBufferStorageMemEXT func );
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index d6d0717..c5e9451 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -26,6 +26,7 @@
+ 
+ #include <stdarg.h>
+ #include <stdlib.h>
++#include <string.h>
+ #include <assert.h>
+ 
+ #include <pthread.h>
+@@ -65,6 +66,13 @@ struct buffer
+     void *vm_ptr;
+     SIZE_T vm_size;
+     BOOL pinned;
++    size_t map_offset;   /* WINE_WOW64_GL_SHADOW: offset of the current map */
++    size_t valid_start;  /* WINE_WOW64_GL_SHADOW: vm_ptr[valid_start, valid_end) equals the buffer */
++    size_t valid_end;
++    size_t map_length;   /* WINE_WOW64_GL_SHADOW: length of the current map */
++    BOOL explicit_flush; /* WINE_WOW64_GL_SHADOW: write map with GL_MAP_FLUSH_EXPLICIT_BIT */
++    void *shadow_ctx;    /* WINE_WOW64_GL_SHADOW: GL context the shadow was filled in */
++    BOOL shadow_map;     /* WINE_WOW64_GL_SHADOW: the current map uses the shadow layout */
+ 
+     /* members of Vulkan-backed buffer storages */
+     struct vk_device *vk_device;
+@@ -838,9 +846,12 @@ static void init_client_context( TEB *teb, struct opengl_client_context *client
+     if (TRACE_ON(opengl)) for (i = 0; i < count; i++) TRACE( "++ %s\n", all_extensions[client->extension_array[i]].name );
+ }
+ 
++static void front_keep_forget( HGLRC client_context );
++
+ BOOL wrap_wglDeleteContext( TEB *teb, HGLRC client_context )
+ {
+     const struct opengl_funcs *funcs = get_context_funcs( client_context );
++    front_keep_forget( client_context );
+     funcs->p_context_destroy( context_from_client_context( client_context ) );
+     return TRUE;
+ }
+@@ -900,6 +911,164 @@ static BOOL context_draws_front( struct opengl_context *ctx )
+     return FALSE;
+ }
+ 
++#include <time.h>
++
++/* WINE_GL_FRONT_KEEP: per-context copy of the emulated front buffer. Keyed by the client context
++ * handle; cleared in wglDeleteContext. */
++struct front_keep
++{
++    HGLRC client_context;
++    GLuint fbo, rb;
++    GLsizei width, height;
++    UINT64 last_swap; /* ms, CLOCK_MONOTONIC */
++    UINT64 swaps[8];  /* times of the last presents, newest first (WINE_GL_FRONT_BURST) */
++};
++static struct front_keep front_keeps[16];
++static pthread_mutex_t front_keep_lock = PTHREAD_MUTEX_INITIALIZER;
++
++static BOOL front_keep_enabled(void)
++{
++    static int enabled = -1;
++    if (enabled < 0)
++    {
++        const char *v = getenv( "WINE_GL_FRONT_KEEP" );
++        enabled = v && *v && *v != '0';
++    }
++    return enabled;
++}
++
++/* WINE_GL_FRONT_MIN_MS: front-buffer presents closer together than this are not shown at once;
++ * the update stays in the back buffer and the next present shows it. 0 = no limit. */
++static int front_keep_min_ms(void)
++{
++    static int value = -1;
++    if (value < 0)
++    {
++        const char *v = getenv( "WINE_GL_FRONT_MIN_MS" );
++        value = v ? atoi( v ) : 0;
++        if (value < 0) value = 0;
++    }
++    return value;
++}
++
++/* WINE_GL_FRONT_BURST (v3): presents allowed within one WINE_GL_FRONT_MIN_MS window (1-8,
++ * default 1). 2 lets the game's cursor update right after a full frame through, which a limit
++ * of 1 dropped (the cursor blanked, human test of profile-34). */
++static int front_keep_burst(void)
++{
++    static int value = -1;
++    if (value < 0)
++    {
++        const char *v = getenv( "WINE_GL_FRONT_BURST" );
++        value = v ? atoi( v ) : 1;
++        if (value < 1) value = 1;
++        if (value > 8) value = 8;
++    }
++    return value;
++}
++
++static void front_keep_note_swap( struct front_keep *keep, UINT64 now )
++{
++    memmove( keep->swaps + 1, keep->swaps, sizeof(keep->swaps) - sizeof(keep->swaps[0]) );
++    keep->swaps[0] = now;
++    keep->last_swap = now;
++}
++
++static UINT64 front_keep_now_ms(void)
++{
++    struct timespec ts;
++    clock_gettime( CLOCK_MONOTONIC, &ts );
++    return (UINT64)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
++}
++
++static struct front_keep *front_keep_get( HGLRC client_context, BOOL create )
++{
++    struct front_keep *ret = NULL, *slot = NULL;
++
++    pthread_mutex_lock( &front_keep_lock );
++    for (int i = 0; i < ARRAY_SIZE(front_keeps); i++)
++    {
++        if (front_keeps[i].client_context == client_context) { ret = &front_keeps[i]; break; }
++        if (!slot && !front_keeps[i].client_context) slot = &front_keeps[i];
++    }
++    if (!ret && create && slot)
++    {
++        memset( slot, 0, sizeof(*slot) );
++        slot->client_context = client_context;
++        ret = slot;
++    }
++    pthread_mutex_unlock( &front_keep_lock );
++    return ret;
++}
++
++static void front_keep_forget( HGLRC client_context )
++{
++    struct front_keep *keep;
++    /* The GL names die with the context; only the slot is freed. */
++    if ((keep = front_keep_get( client_context, FALSE ))) keep->client_context = 0;
++}
++
++/* save: back buffer of the default framebuffer -> keep; otherwise keep -> back buffer. */
++static void front_keep_copy( TEB *teb, struct opengl_context *ctx, struct front_keep *keep, BOOL save )
++{
++    const struct opengl_funcs *funcs = teb->glTable;
++    GLint old_read = 0, old_draw = 0, old_rb = 0, old_read_buffer = GL_BACK, samples = 0;
++    GLboolean scissor;
++    HWND hwnd;
++    RECT rect;
++
++    if (!ctx->draw || !ctx->draw->client || ctx->read != ctx->draw) return;
++    hwnd = ctx->draw->client->hwnd;
++    NtUserGetClientRect( hwnd, &rect, NtUserGetDpiForWindow( hwnd ) );
++    if (rect.right <= 0 || rect.bottom <= 0) return;
++
++    funcs->p_glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &old_read );
++    funcs->p_glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &old_draw );
++    funcs->p_glGetIntegerv( GL_RENDERBUFFER_BINDING, &old_rb );
++    funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, 0 );
++    funcs->p_glGetIntegerv( GL_READ_BUFFER, &old_read_buffer );
++    funcs->p_glGetIntegerv( GL_SAMPLE_BUFFERS, &samples );
++    scissor = funcs->p_glIsEnabled( GL_SCISSOR_TEST );
++
++    if (samples) goto done; /* cannot blit into a multisampled window */
++
++    if (save && (!keep->fbo || keep->width != rect.right || keep->height != rect.bottom))
++    {
++        if (!keep->rb) funcs->p_glGenRenderbuffers( 1, &keep->rb );
++        if (!keep->fbo) funcs->p_glGenFramebuffers( 1, &keep->fbo );
++        funcs->p_glBindRenderbuffer( GL_RENDERBUFFER, keep->rb );
++        funcs->p_glRenderbufferStorage( GL_RENDERBUFFER, GL_RGBA8, rect.right, rect.bottom );
++        funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, keep->fbo );
++        funcs->p_glFramebufferRenderbuffer( GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, keep->rb );
++        keep->width = rect.right;
++        keep->height = rect.bottom;
++        TRACE( "front keep for %p: fbo %u, %dx%d\n", keep->client_context, keep->fbo, keep->width, keep->height );
++    }
++    if (!keep->fbo || keep->width != rect.right || keep->height != rect.bottom) goto done;
++
++    if (scissor) funcs->p_glDisable( GL_SCISSOR_TEST );
++    if (save)
++    {
++        funcs->p_glReadBuffer( GL_BACK );
++        funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, keep->fbo );
++    }
++    else
++    {
++        funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, keep->fbo );
++        funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0 );
++    }
++    funcs->p_glBlitFramebuffer( 0, 0, rect.right, rect.bottom, 0, 0, rect.right, rect.bottom,
++                                GL_COLOR_BUFFER_BIT, GL_NEAREST );
++    if (scissor) funcs->p_glEnable( GL_SCISSOR_TEST );
++
++done:
++    funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, 0 );
++    funcs->p_glReadBuffer( old_read_buffer );
++    funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, old_read );
++    funcs->p_glBindFramebuffer( GL_DRAW_FRAMEBUFFER, old_draw );
++    funcs->p_glBindRenderbuffer( GL_RENDERBUFFER, old_rb );
++}
++
+ static void flush_context( TEB *teb, void (*flush)(void) )
+ {
+     struct opengl_drawable *read, *draw;
+@@ -911,6 +1080,24 @@ static void flush_context( TEB *teb, void (*flush)(void) )
+ 
+     if (flush && ctx && !ctx->draw_fbo && context_draws_front( ctx ) && draw->client) flags |= GL_FLUSH_PRESENT;
+     if ((flags & GL_FLUSH_PRESENT) && draw->buffer_map[0] == GL_BACK_LEFT) flags |= GL_FLUSH_FORCE_SWAP;
++    struct front_keep *keep = NULL;
++
++    if ((flags & GL_FLUSH_FORCE_SWAP) && front_keep_enabled() &&
++        (keep = front_keep_get( ctx->client_context, TRUE )))
++    {
++        UINT64 now = front_keep_now_ms();
++        if (front_keep_min_ms() && now - keep->swaps[front_keep_burst() - 1] < (UINT64)front_keep_min_ms())
++        {
++            /* Too soon after the last present: the update stays in the back buffer. */
++            flags &= ~(GL_FLUSH_PRESENT | GL_FLUSH_FORCE_SWAP);
++            keep = NULL;
++        }
++        else
++        {
++            front_keep_note_swap( keep, now );
++            front_keep_copy( teb, ctx, keep, TRUE );
++        }
++    }
+ 
+     if (!ctx || !funcs->p_context_flush( ctx, flush, flags ))
+     {
+@@ -918,7 +1105,11 @@ static void flush_context( TEB *teb, void (*flush)(void) )
+         if (flush) flush();
+     }
+ 
+-    if (flags & GL_FLUSH_FORCE_SWAP)
++    if (keep)
++    {
++        front_keep_copy( teb, ctx, keep, FALSE );
++    }
++    else if (flags & GL_FLUSH_FORCE_SWAP)
+     {
+         GLenum mask = GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
+         RECT rect;
+@@ -995,16 +1186,28 @@ void wrap_glViewport( TEB *teb, GLint x, GLint y, GLsizei width, GLsizei height,
+ BOOL wrap_wglSwapBuffers( TEB *teb, HDC hdc )
+ {
+     const struct opengl_funcs *funcs = get_dc_funcs( hdc );
++    struct opengl_context *ctx = teb->glContext;
++    struct front_keep *keep = NULL;
+     BOOL ret;
+ 
+     resolve_default_fbo( teb, FALSE );
+ 
++    /* Once front-buffer emulation is in use, the emulated front must equal the presented frame. */
++    if (front_keep_enabled() && ctx && !ctx->draw_fbo && ctx->draw && ctx->draw->client &&
++        ctx->draw->buffer_map[0] == GL_BACK_LEFT && (keep = front_keep_get( ctx->client_context, FALSE )))
++    {
++        front_keep_note_swap( keep, front_keep_now_ms() );
++        front_keep_copy( teb, ctx, keep, TRUE );
++    }
++
+     if (!(ret = funcs->p_wglSwapBuffers( hdc )))
+     {
+         /* default implementation: implicitly flush the context */
+         flush_context( teb, funcs->p_glFlush );
+     }
+ 
++    if (keep) front_keep_copy( teb, ctx, keep, FALSE );
++
+     return ret;
+ }
+ 
+@@ -1653,6 +1856,74 @@ static BOOL use_driver_buffer_map( struct buffer *buffer )
+     return !buffer || (!buffer->vk_memory && !buffer->pinned);
+ }
+ 
++static BOOL use_shadow(void)
++{
++    static int mode = -1;
++    if (mode < 0)
++    {
++        const char *env = getenv( "WINE_WOW64_GL_SHADOW" );
++        mode = env && env[0] == '1';
++        if (mode) FIXME( "persistent wow64 buffer shadows enabled\n" );
++    }
++    return mode;
++}
++
++static void shadow_invalidate( struct buffer *buffer )
++{
++    buffer->valid_start = buffer->valid_end = 0;
++}
++
++static void shadow_mark_valid( struct buffer *buffer, size_t start, size_t length )
++{
++    size_t end = start + length;
++    if (!length) return;
++    if (buffer->valid_end > buffer->valid_start && start <= buffer->valid_end && end >= buffer->valid_start)
++    {
++        if (start < buffer->valid_start) buffer->valid_start = start;
++        if (end > buffer->valid_end) buffer->valid_end = end;
++        return;
++    }
++    /* disjoint (or nothing valid yet): keep the larger range */
++    if (buffer->valid_end - buffer->valid_start >= length) return;
++    buffer->valid_start = start;
++    buffer->valid_end = end;
++}
++
++/* GL_MAP_FLUSH_EXPLICIT_BIT: only flushed ranges must reach the buffer, so copy those now
++ * instead of the whole mapped range at unmap. */
++static void shadow_flush( struct buffer *buffer, GLintptr offset, GLsizeiptr length )
++{
++    if (!buffer->shadow_map || !buffer->explicit_flush || !buffer->map_ptr || !buffer->host_ptr) return;
++    if (offset < 0 || length <= 0 || (size_t)(offset + length) > buffer->map_length) return;
++    memcpy( (char *)buffer->host_ptr + offset, (char *)buffer->map_ptr + offset, length );
++    shadow_mark_valid( buffer, buffer->map_offset + offset, length );
++}
++
++void wow64_buffer_gpu_write( TEB *teb, GLenum target, GLuint name )
++{
++    struct buffer *buffer;
++    if (!use_shadow()) return;
++    if (!name) name = get_target_name( teb, target );
++    if (!name || !(buffer = get_named_buffer_storage( teb, name ))) return;
++    if (use_driver_buffer_map( buffer )) shadow_invalidate( buffer );
++}
++
++void wow64_buffer_sub_data( TEB *teb, GLenum target, GLuint name, GLintptr offset, GLsizeiptr size,
++                            const void *data )
++{
++    struct buffer *buffer;
++    if (!use_shadow()) return;
++    if (!name) name = get_target_name( teb, target );
++    if (!name || !(buffer = get_named_buffer_storage( teb, name ))) return;
++    if (!use_driver_buffer_map( buffer )) return;
++    if (buffer->map_ptr || !data || !buffer->vm_ptr || offset < 0 || size < 0 || (size_t)(offset + size) > buffer->vm_size)
++    {
++        shadow_invalidate( buffer );
++        return;
++    }
++    memcpy( (char *)buffer->vm_ptr + offset, data, size );
++}
++
+ static BOOL buffer_vm_alloc( TEB *teb, struct buffer *buffer, SIZE_T size )
+ {
+     if (buffer->vm_size >= size) return TRUE;
+@@ -1888,10 +2159,26 @@ static void *wow64_map_buffer( TEB *teb, struct buffer *buffer, GLenum target, G
+         TRACE( "allocated buffer %p for %u\n", buffer, buffer->name );
+     }
+ 
++    if (use_shadow())
++    {
++        GLint cur_size = 0;
++        if (name) funcs->p_glGetNamedBufferParameteriv( name, GL_BUFFER_SIZE, &cur_size );
++        else funcs->p_glGetBufferParameteriv( target, GL_BUFFER_SIZE, &cur_size );
++        if (cur_size < 0) cur_size = 0;
++        if ((size_t)cur_size != buffer->size || buffer->shadow_ctx != teb->glContext)
++        {
++            buffer->size = cur_size;
++            buffer->shadow_ctx = teb->glContext;
++            shadow_invalidate( buffer );
++        }
++    }
++
+     buffer->host_ptr = ptr;
+     if (!offset && !length) length = buffer->size;
+     if (ULongToPtr(PtrToUlong(ptr)) == ptr) /* we're lucky */
+     {
++        if (access & GL_MAP_WRITE_BIT) shadow_invalidate( buffer );
++        buffer->shadow_map = FALSE;
+         buffer->map_ptr = ptr;
+         TRACE( "returning %p\n", buffer->map_ptr );
+         return buffer->map_ptr;
+@@ -1903,6 +2190,31 @@ static void *wow64_map_buffer( TEB *teb, struct buffer *buffer, GLenum target, G
+         goto unmap;
+     }
+ 
++    if (use_shadow() && offset >= 0 && offset + length <= buffer->size)
++    {
++        if (!buffer_vm_alloc( teb, buffer, buffer->size )) goto unmap;
++        buffer->shadow_map = TRUE;
++        buffer->map_offset = offset;
++        buffer->map_length = length;
++        buffer->map_ptr = (char *)buffer->vm_ptr + offset;
++        buffer->explicit_flush = (access & GL_MAP_WRITE_BIT) && (access & GL_MAP_FLUSH_EXPLICIT_BIT);
++        buffer->copy_length = ((access & GL_MAP_WRITE_BIT) && !buffer->explicit_flush) ? length : 0;
++        if (access & GL_MAP_INVALIDATE_BUFFER_BIT) shadow_invalidate( buffer );
++        else if (!(access & GL_MAP_INVALIDATE_RANGE_BIT) &&
++                 !(offset >= buffer->valid_start && offset + length <= buffer->valid_end))
++        {
++            TRACE( "Shadow copy %#zx from buffer at %p to wow64 buffer %p\n", length, buffer->host_ptr,
++                   buffer->map_ptr );
++            memcpy( buffer->map_ptr, buffer->host_ptr, length );
++            shadow_mark_valid( buffer, offset, length );
++        }
++        TRACE( "returning shadow buffer %p\n", buffer->map_ptr );
++        return buffer->map_ptr;
++    }
++    /* Wine's own layout below overwrites the shadow */
++    buffer->shadow_map = FALSE;
++    shadow_invalidate( buffer );
++
+     if (!buffer_vm_alloc( teb, buffer, length + (offset & 0xf) )) goto unmap;
+     buffer->map_ptr = (char *)buffer->vm_ptr + (offset & 0xf);
+     buffer->copy_length = (access & GL_MAP_WRITE_BIT) ? length : 0;
+@@ -2077,9 +2389,12 @@ static BOOL wow64_unmap_buffer( TEB *teb, struct buffer *buffer )
+         TRACE( "Copying %#zx from wow64 buffer %p to buffer %p\n", buffer->copy_length,
+                buffer->map_ptr, buffer->host_ptr );
+         memcpy( buffer->host_ptr, buffer->map_ptr, buffer->copy_length );
++        if (buffer->shadow_map) shadow_mark_valid( buffer, buffer->map_offset, buffer->copy_length );
+         buffer->copy_length = 0;
+     }
+ 
++    buffer->explicit_flush = FALSE;
++    buffer->shadow_map = FALSE;
+     buffer->host_ptr = buffer->map_ptr = NULL;
+     return TRUE;
+ }
+@@ -2109,7 +2424,11 @@ void wow64_glFlushMappedBufferRange( TEB *teb, GLenum target, GLintptr offset, G
+ {
+     struct buffer *buffer;
+ 
+-    if ((buffer = get_target_buffer_storage( teb, target ))) flush_buffer( teb, buffer, offset, length );
++    if ((buffer = get_target_buffer_storage( teb, target )))
++    {
++        shadow_flush( buffer, offset, length );
++        flush_buffer( teb, buffer, offset, length );
++    }
+     if (use_driver_buffer_map( buffer )) p_glFlushMappedBufferRange( target, offset, length );
+ }
+ 
+@@ -2118,7 +2437,11 @@ void wow64_glFlushMappedNamedBufferRange( TEB *teb, GLuint name, GLintptr offset
+ {
+     struct buffer *buffer;
+ 
+-    if ((buffer = get_named_buffer_storage( teb, name ))) flush_buffer( teb, buffer, offset, length );
++    if ((buffer = get_named_buffer_storage( teb, name )))
++    {
++        shadow_flush( buffer, offset, length );
++        flush_buffer( teb, buffer, offset, length );
++    }
+     if (use_driver_buffer_map( buffer )) p_glFlushMappedNamedBufferRange( name, offset, length );
+ }
+ 
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 142e82f..c82825c 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -194,6 +194,33 @@ static void free_handle( struct handle_table *table, struct handle_entry *ptr )
+     ReleaseSRWLockExclusive( &table->lock );
+ }
+ 
++/* WINE_GL_FAST_LOOKUP=1: look-ups take no lock. Only for processes where one thread at a time makes
++ * OpenGL calls (wined3d with its command-stream thread). */
++static BOOL gl_fast_lookup(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA( "WINE_GL_FAST_LOOKUP", value, sizeof(value) );
++
++        enabled = len && len < sizeof(value) && value[0] != '0';
++        if (enabled) ERR( "WINE_GL_FAST_LOOKUP: context and object look-ups take no lock.\n" );
++    }
++    return enabled;
++}
++
++static inline void lookup_lock( SRWLOCK *lock )
++{
++    if (!gl_fast_lookup()) AcquireSRWLockShared( lock );
++}
++
++static inline void lookup_unlock( SRWLOCK *lock )
++{
++    if (!gl_fast_lookup()) ReleaseSRWLockShared( lock );
++}
++
+ static struct handle_entry *get_handle_ptr( struct handle_table *table, HANDLE handle )
+ {
+     UINT index = ((UINT_PTR)handle & 0xffff) - 1;
+@@ -202,13 +229,13 @@ static struct handle_entry *get_handle_ptr( struct handle_table *table, HANDLE h
+     if (index >= ARRAY_SIZE(table->handles)) return NULL;
+     ptr = table->handles + index;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     if (index >= table->count || ULongToHandle( ptr->handle ) != handle)
+     {
+         RtlSetLastWin32Error( ERROR_INVALID_HANDLE );
+         ptr = NULL;
+     }
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ 
+     return ptr;
+ }
+@@ -751,10 +778,10 @@ BOOL alloc_context_objects( enum object_type type, UINT n, const GLuint *handles
+         break;
+     }
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     for (UINT i = 0; i < n && !needs_client; i++)
+         needs_client = handles[i] && !get_object( table, handles[i], TRUE );
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+     if (!needs_client) return TRUE;
+ 
+     if (alloc_client) alloc_client_objects( ctx, type, n, handles );
+@@ -786,9 +813,9 @@ GLuint *map_context_objects( enum object_type type, UINT n, GLuint *handles )
+     if (!handles || !(ctx = get_current_context())) return handles;
+     if (!(table = get_object_table( ctx, type, FALSE ))) return handles;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     while (n--) handles[n] = handles[n] ? get_object( table, handles[n], FALSE ) : 0;
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ 
+     return handles;
+ }
+@@ -890,9 +917,9 @@ static BOOL map_client_objects( enum object_type type, GLuint host_id, GLuint *r
+     if (!(ctx = get_current_context())) return FALSE;
+     if (!(table = get_object_table( ctx, type, FALSE ))) return FALSE;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     if ((object = find_object_id( table->client_ids, host_id ))) client_id = *object;
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ 
+     *ret = client_id;
+     return TRUE;
+@@ -1143,6 +1170,22 @@ static int compare_context_attributes( const void *v1, const void *v2 )
+     return (int)a1->name - (int)a2->name;
+ };
+ 
++/* WINE_GL_FAST_ATTRIB=1: set_context_attribute without bsearch (same result). */
++static BOOL gl_fast_attrib(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA( "WINE_GL_FAST_ATTRIB", value, sizeof(value) );
++
++        enabled = len && len < sizeof(value) && value[0] != '0';
++        if (enabled) ERR( "WINE_GL_FAST_ATTRIB: context attributes found without bsearch.\n" );
++    }
++    return enabled;
++}
++
+ void set_context_attribute( GLenum name, const void *value, size_t size )
+ {
+     struct context_attribute_desc key = { .name = name };
+@@ -1151,6 +1194,32 @@ void set_context_attribute( GLenum name, const void *value, size_t size )
+ 
+     if (!(ctx = get_current_context())) return;
+ 
++    if (name != GL_FRAMEBUFFER && gl_fast_attrib())
++    {
++        unsigned int i = ARRAY_SIZE(context_attributes);
++
++        if (name != -1)
++            for (i = 0; i < ARRAY_SIZE(context_attributes); i++)
++                if (context_attributes[i].name == name) break;
++        if (i < ARRAY_SIZE(context_attributes))
++        {
++            desc = context_attributes + i;
++            if (size && size != desc->size) ERR( "Invalid state attrib %#x parameter size %#Ix\n", name, size );
++            else
++            {
++                memcpy( (char *)ctx + desc->offset, value, desc->size );
++                ctx->used |= desc->bit;
++            }
++        }
++        else
++        {
++            if (ctx->used != -1) WARN( "Unsupported attribute on context %p\n", ctx );
++            ctx->used |= -1;
++        }
++        (void)key;
++        return;
++    }
++
+     if (name == GL_FRAMEBUFFER)
+     {
+         set_context_attribute( GL_READ_FRAMEBUFFER, value, size );
+@@ -2717,9 +2786,9 @@ GLhandleARB WINAPI glGetHandleARB( GLenum pname )
+     if (!(ctx = context_from_handle( args.teb->glCurrentRC ))) return 0;
+     if (!(table = get_object_table( ctx, OBJ_TYPE_SHADER, FALSE ))) return 0;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     if ((object = find_object_id( table->client_ids, args.ret ))) client_id = *object;
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ 
+     return client_id;
+ }
+@@ -2740,13 +2809,13 @@ void WINAPI glGetAttachedObjectsARB( GLhandleARB container, GLsizei max_count, G
+     if (!(ctx = context_from_handle( args.teb->glCurrentRC ))) return;
+     if (!(table = get_object_table( ctx, OBJ_TYPE_SHADER, FALSE ))) return;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     for (UINT i = 0; i < max_count; ++i)
+     {
+         if (!obj[i] || !(object = find_object_id( table->client_ids, obj[i] ))) continue;
+         obj[i] = *object;
+     }
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ }
+ 
+ void WINAPI glGetAttachedShaders( GLuint program, GLsizei max_count, GLsizei *count, GLuint *shaders )
+@@ -2765,13 +2834,13 @@ void WINAPI glGetAttachedShaders( GLuint program, GLsizei max_count, GLsizei *co
+     if (!(ctx = context_from_handle( args.teb->glCurrentRC ))) return;
+     if (!(table = get_object_table( ctx, OBJ_TYPE_SHADER, FALSE ))) return;
+ 
+-    AcquireSRWLockShared( &table->lock );
++    lookup_lock( &table->lock );
+     for (UINT i = 0; i < max_count; ++i)
+     {
+         if (!shaders[i] || !(object = find_object_id( table->client_ids, shaders[i] ))) continue;
+         shaders[i] = *object;
+     }
+-    ReleaseSRWLockShared( &table->lock );
++    lookup_unlock( &table->lock );
+ }
+ 
+ /***********************************************************************
+diff --git a/dlls/wined3d/adapter_gl.c b/dlls/wined3d/adapter_gl.c
+index 085c6ac..21ae35e 100644
+--- a/dlls/wined3d/adapter_gl.c
++++ b/dlls/wined3d/adapter_gl.c
+@@ -4941,6 +4941,16 @@ static void wined3d_adapter_gl_init_d3d_info(struct wined3d_adapter_gl *adapter_
+     d3d_info->wined3d_creation_flags = wined3d_creation_flags;
+     d3d_info->emulated_flatshading = vertex_caps.emulated_flatshading;
+     d3d_info->ffp_alpha_test = !!gl_info->supported[WINED3D_GL_LEGACY_CONTEXT];
++    {
++        char value[8];
++
++        if (d3d_info->ffp_alpha_test
++                && GetEnvironmentVariableA("WINE_D3D_LEGACY_ALPHA_TEST", value, sizeof(value)) && value[0] == '1')
++        {
++            ERR("WINE_D3D_LEGACY_ALPHA_TEST: alpha test in GLSL, 8-bit compare.\n");
++            d3d_info->ffp_alpha_test = false;
++        }
++    }
+     d3d_info->shader_double_precision = !!(shader_caps.wined3d_caps & WINED3D_SHADER_CAP_DOUBLE_PRECISION);
+     d3d_info->shader_output_interpolation = !!(shader_caps.wined3d_caps & WINED3D_SHADER_CAP_OUTPUT_INTERPOLATION);
+     d3d_info->viewport_array_index_any_shader = !!gl_info->supported[ARB_SHADER_VIEWPORT_LAYER_ARRAY];
+diff --git a/dlls/wined3d/buffer.c b/dlls/wined3d/buffer.c
+index 5e1f0de..3a7b9e7 100644
+--- a/dlls/wined3d/buffer.c
++++ b/dlls/wined3d/buffer.c
+@@ -557,6 +557,21 @@ static void buffer_resource_sub_resource_get_map_pitch(struct wined3d_resource *
+     *row_pitch = *slice_pitch = resource->size;
+ }
+ 
++static BOOL dynamic_full_map(void)
++{
++    static int enabled = -1;
++
++    if (enabled == -1)
++    {
++        char value[8];
++
++        enabled = GetEnvironmentVariableA("WINE_D3D_DYNAMIC_FULL_MAP", value, sizeof(value)) && value[0] == '1';
++        if (enabled)
++            ERR("WINE_D3D_DYNAMIC_FULL_MAP: plain write maps of dynamic buffers upload the whole buffer.\n");
++    }
++    return enabled;
++}
++
+ static HRESULT buffer_resource_sub_resource_map(struct wined3d_resource *resource, unsigned int sub_resource_idx,
+         void **map_ptr, const struct wined3d_box *box, uint32_t flags)
+ {
+@@ -585,6 +600,13 @@ static HRESULT buffer_resource_sub_resource_map(struct wined3d_resource *resourc
+         dirty_offset = 0;
+         dirty_size = 0;
+     }
++    else if ((flags & WINED3D_MAP_WRITE) && !(flags & WINED3D_MAP_NOOVERWRITE)
++            && (resource->usage & WINED3DUSAGE_DYNAMIC) && dynamic_full_map())
++    {
++        /* Rise of Nations: Thrones and Patriots (bug 43590) locks 5000 bytes and writes past them. */
++        dirty_offset = 0;
++        dirty_size = 0;
++    }
+ 
+     if (((flags & WINED3D_MAP_WRITE) && !(flags & (WINED3D_MAP_NOOVERWRITE | WINED3D_MAP_DISCARD)))
+             || (!(flags & WINED3D_MAP_WRITE) && (buffer->locations & WINED3D_LOCATION_SYSMEM))
+@@ -787,16 +809,25 @@ void wined3d_buffer_acquire_bo_for_write(struct wined3d_buffer *buffer, struct w
+     wined3d_context_copy_bo_address(context, &dst, &src, 1, &range, WINED3D_MAP_WRITE | WINED3D_MAP_DISCARD);
+ }
+ 
++static void wined3d_buffer_copy_bo_address_flags(struct wined3d_buffer *dst_buffer, struct wined3d_context *context,
++        unsigned int dst_offset, const struct wined3d_const_bo_address *src_addr, unsigned int size, uint32_t extra_flags);
++
+ void wined3d_buffer_copy_bo_address(struct wined3d_buffer *dst_buffer, struct wined3d_context *context,
+         unsigned int dst_offset, const struct wined3d_const_bo_address *src_addr, unsigned int size)
+ {
+-    uint32_t map_flags = WINED3D_MAP_WRITE;
++    wined3d_buffer_copy_bo_address_flags(dst_buffer, context, dst_offset, src_addr, size, 0);
++}
++
++static void wined3d_buffer_copy_bo_address_flags(struct wined3d_buffer *dst_buffer, struct wined3d_context *context,
++        unsigned int dst_offset, const struct wined3d_const_bo_address *src_addr, unsigned int size, uint32_t extra_flags)
++{
++    uint32_t map_flags = WINED3D_MAP_WRITE | extra_flags;
+     struct wined3d_bo_address dst_addr;
+     struct wined3d_range range;
+     DWORD dst_location;
+ 
+     if (!dst_offset && size == dst_buffer->resource.size)
+-        map_flags |= WINED3D_MAP_DISCARD;
++        map_flags = (map_flags & ~WINED3D_MAP_NOOVERWRITE) | WINED3D_MAP_DISCARD;
+ 
+     if (map_flags & WINED3D_MAP_DISCARD)
+         wined3d_buffer_acquire_bo_for_write(dst_buffer, context);
+@@ -878,7 +909,8 @@ void wined3d_buffer_update_sub_resource(struct wined3d_buffer *buffer, struct wi
+     }
+     else
+     {
+-        wined3d_buffer_copy_bo_address(buffer, context, offset, &upload_bo->addr, size);
++        wined3d_buffer_copy_bo_address_flags(buffer, context, offset, &upload_bo->addr, size,
++                (upload_bo->flags & UPLOAD_BO_NOOVERWRITE) ? WINED3D_MAP_NOOVERWRITE : 0);
+     }
+ }
+ 
+diff --git a/dlls/wined3d/context_gl.c b/dlls/wined3d/context_gl.c
+index e5b41ff..f812955 100644
+--- a/dlls/wined3d/context_gl.c
++++ b/dlls/wined3d/context_gl.c
+@@ -3035,6 +3035,14 @@ void wined3d_context_gl_copy_bo_address(struct wined3d_context_gl *context_gl,
+             memcpy(dst_ptr, src->addr, dst_bo->size);
+             wined3d_context_gl_unmap_bo_address(context_gl, dst, range_count, ranges);
+         }
++        else if ((map_flags & WINED3D_MAP_NOOVERWRITE) && (dst_bo->flags & GL_MAP_WRITE_BIT)
++                && (dst_ptr = wined3d_context_gl_map_bo_address(context_gl, dst, dst_bo->size, map_flags)))
++        {
++            for (i = 0; i < range_count; ++i)
++                memcpy(dst_ptr + ranges[i].offset, src->addr + ranges[i].offset, ranges[i].size);
++            wined3d_context_gl_unmap_bo_address(context_gl, dst, range_count, ranges);
++            wined3d_context_gl_reference_bo(context_gl, dst_bo);
++        }
+         else
+         {
+             wined3d_context_gl_bind_bo(context_gl, dst_bo->binding, dst_bo->id);
+diff --git a/dlls/wined3d/cs.c b/dlls/wined3d/cs.c
+index 9622810..a5ab419 100644
+--- a/dlls/wined3d/cs.c
++++ b/dlls/wined3d/cs.c
+@@ -3136,6 +3136,22 @@ static void get_map_pitch(const struct wined3d_format *format, const struct wine
+     }
+ }
+ 
++static bool wined3d_heap_upload_enabled(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char buffer[8];
++        DWORD len = GetEnvironmentVariableA("WINE_D3D_HEAP_UPLOAD", buffer, sizeof(buffer));
++
++        enabled = len && len < sizeof(buffer) && buffer[0] == '1';
++        if (enabled)
++            ERR_(d3d_perf)("WINE_D3D_HEAP_UPLOAD: heap uploads for unaccelerated buffer maps.\n");
++    }
++    return enabled;
++}
++
+ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, struct wined3d_resource *resource,
+         unsigned int sub_resource_idx, struct wined3d_map_desc *map_desc, const struct wined3d_box *box, uint32_t flags)
+ {
+@@ -3162,7 +3178,11 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+         if (flags & WINED3D_MAP_DISCARD)
+         {
+             if (!device->adapter->adapter_ops->adapter_alloc_bo(device, resource, sub_resource_idx, &addr))
++            {
++                if (resource->type == WINED3D_RTYPE_BUFFER && wined3d_heap_upload_enabled())
++                    goto heap_upload;
+                 return false;
++            }
+ 
+             /* Limit NOOVERWRITE maps to buffers for now; there are too many
+              * ways that a texture can be invalidated to even count. */
+@@ -3196,6 +3216,8 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+         if (!map_ptr)
+         {
+             assert(flags & WINED3D_MAP_NOOVERWRITE);
++            if (resource->type == WINED3D_RTYPE_BUFFER && wined3d_heap_upload_enabled())
++                goto heap_upload;
+             WARN_(d3d_perf)("Not accelerating a NOOVERWRITE map because the sub-resource has no valid address.\n");
+             return false;
+         }
+@@ -3226,6 +3248,7 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+         return true;
+     }
+ 
++heap_upload:
+     get_map_pitch(format, box, map_desc, &size);
+ 
+     if (!(map_desc->data = malloc(size)))
+@@ -3236,6 +3259,9 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+     client->mapped_upload.addr.buffer_object = 0;
+     client->mapped_upload.addr.addr = map_desc->data;
+     client->mapped_upload.flags = UPLOAD_BO_UPLOAD_ON_UNMAP | UPLOAD_BO_FREE_ON_UNMAP;
++    if (resource->type == WINED3D_RTYPE_BUFFER && (flags & WINED3D_MAP_NOOVERWRITE)
++            && !(flags & WINED3D_MAP_DISCARD) && wined3d_heap_upload_enabled())
++        client->mapped_upload.flags |= UPLOAD_BO_NOOVERWRITE;
+     client->mapped_box = *box;
+     return true;
+ }
+@@ -3351,6 +3377,8 @@ static void *wined3d_cs_queue_require_space(struct wined3d_cs_queue *queue, size
+         assert(!head);
+     }
+ 
++    unsigned int full_spins = 0;
++
+     for (;;)
+     {
+         ULONG tail = (*(volatile ULONG *)&queue->tail) & WINED3D_CS_QUEUE_MASK;
+@@ -3369,9 +3397,12 @@ static void *wined3d_cs_queue_require_space(struct wined3d_cs_queue *queue, size
+         if (new_pos < tail && new_pos)
+             break;
+ 
++        ++full_spins;
+         TRACE_(d3d_perf)("Waiting for free space. Head %lu, tail %lu, packet size %Iu.\n",
+                 head, tail, packet_size);
+     }
++    if (full_spins && wined3d_wait_stats_on)
++        wined3d_wait_stats_add(WINED3D_WAIT_FULL, 0, queue == &cs->queue[WINED3D_CS_QUEUE_MAP], full_spins);
+ 
+     packet = (struct wined3d_cs_packet *)&queue->data[head];
+     packet->size = size;
+@@ -3400,6 +3431,8 @@ static void wined3d_cs_mt_finish(struct wined3d_device_context *context, enum wi
+     TRACE_(d3d_perf)("Waiting for queue %u to be empty.\n", queue_id);
+     while (cs->queue[queue_id].head != *(volatile ULONG *)&cs->queue[queue_id].tail)
+         wined3d_pause(&spin_count);
++    if (wined3d_wait_stats_on)
++        wined3d_wait_stats_add(WINED3D_WAIT_FINISH, (ULONG_PTR)__builtin_return_address(0), queue_id, spin_count);
+     TRACE_(d3d_perf)("Queue is now empty.\n");
+ }
+ 
+@@ -4729,3 +4762,80 @@ ULONG CDECL wined3d_command_list_decref(struct wined3d_command_list *list)
+ 
+     return refcount;
+ }
++
++/* WINE_D3D_WAIT_STATS=1 (Empire Earth tools, tools/wined3d-wait-stats): waits for the CS thread. */
++int wined3d_wait_stats_on = -1;
++
++struct wined3d_wait_stat
++{
++    unsigned int kind, type, calls, waited, spins, yields;
++    ULONG_PTR where;
++};
++
++static struct wined3d_wait_stat wined3d_wait_stats[24];
++static DWORD wined3d_wait_stats_time;
++static ULONG_PTR wined3d_wait_stats_base;
++
++void wined3d_wait_stats_add(unsigned int kind, ULONG_PTR where, unsigned int type, unsigned int spins)
++{
++    static const char *const names[] = {"?", "idle", "finish", "full"};
++    struct wined3d_wait_stat *s;
++    DWORD now;
++    unsigned int i;
++
++    if (wined3d_wait_stats_on < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_D3D_WAIT_STATS", value, sizeof(value));
++
++        wined3d_wait_stats_on = len && len < sizeof(value) && value[0] != '0';
++        if (!wined3d_wait_stats_on)
++            return;
++        wined3d_wait_stats_base = (ULONG_PTR)GetModuleHandleW(L"wined3d.dll");
++        wined3d_wait_stats_time = GetTickCount();
++        ERR("WINE_D3D_WAIT_STATS: counting waits for the CS thread, module base %#Ix.\n", wined3d_wait_stats_base);
++    }
++    if (!wined3d_wait_stats_on)
++        return;
++
++    if (kind == WINED3D_WAIT_FINISH)
++        where -= wined3d_wait_stats_base;
++    for (i = 0; i < ARRAY_SIZE(wined3d_wait_stats) - 1 && wined3d_wait_stats[i].kind; ++i)
++    {
++        s = &wined3d_wait_stats[i];
++        if (s->kind == kind && s->where == where && s->type == type)
++            break;
++    }
++    s = &wined3d_wait_stats[i];
++    if (!s->kind)
++    {
++        s->kind = kind;
++        s->where = where;
++        s->type = type;
++    }
++    ++s->calls;
++    if (spins)
++        ++s->waited;
++    s->spins += spins;
++    if (kind != WINED3D_WAIT_FULL && spins >= WINED3D_PAUSE_SPIN_COUNT)
++        s->yields += spins - WINED3D_PAUSE_SPIN_COUNT + 1;
++
++    now = GetTickCount();
++    if (now - wined3d_wait_stats_time < 1000)
++        return;
++    for (i = 0; i < ARRAY_SIZE(wined3d_wait_stats) && wined3d_wait_stats[i].kind; ++i)
++    {
++        s = &wined3d_wait_stats[i];
++        if (s->kind == WINED3D_WAIT_IDLE)
++            ERR("WINE_D3D_WAIT_STATS ms=%lu idle line=%Iu type=%u calls=%u waited=%u spins=%u yields=%u\n",
++                    now - wined3d_wait_stats_time, s->where, s->type, s->calls, s->waited, s->spins, s->yields);
++        else if (s->kind == WINED3D_WAIT_FINISH)
++            ERR("WINE_D3D_WAIT_STATS ms=%lu finish caller=wined3d+%#Ix queue=%u calls=%u waited=%u spins=%u yields=%u\n",
++                    now - wined3d_wait_stats_time, s->where, s->type, s->calls, s->waited, s->spins, s->yields);
++        else
++            ERR("WINE_D3D_WAIT_STATS ms=%lu %s queue=%u calls=%u waited=%u spins=%u yields=%u\n",
++                    now - wined3d_wait_stats_time, names[s->kind], s->type, s->calls, s->waited, s->spins, s->yields);
++    }
++    memset(wined3d_wait_stats, 0, sizeof(wined3d_wait_stats));
++    wined3d_wait_stats_time = now;
++}
+diff --git a/dlls/wined3d/device.c b/dlls/wined3d/device.c
+index 7d03601..4e6dd2a 100644
+--- a/dlls/wined3d/device.c
++++ b/dlls/wined3d/device.c
+@@ -4390,6 +4390,22 @@ HRESULT CDECL wined3d_device_context_copy_sub_resource_region(struct wined3d_dev
+     return WINED3D_OK;
+ }
+ 
++/* WINE_DDRAW_SYSMEM_SHADOW: accept full updates of CPU-only 2D textures (ddraw system memory
++ * surface copies). The CS path stores them in system memory. */
++static BOOL wined3d_cpu_update_enabled(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_DDRAW_SYSMEM_SHADOW", value, sizeof(value));
++
++        enabled = len && len < sizeof(value) && value[0] == '1';
++    }
++    return enabled;
++}
++
+ void CDECL wined3d_device_context_update_sub_resource(struct wined3d_device_context *context,
+         struct wined3d_resource *resource, unsigned int sub_resource_idx, const struct wined3d_box *box,
+         const void *data, unsigned int row_pitch, unsigned int depth_pitch, unsigned int flags)
+@@ -4403,7 +4419,8 @@ void CDECL wined3d_device_context_update_sub_resource(struct wined3d_device_cont
+     if (flags)
+         FIXME("Ignoring flags %#x.\n", flags);
+ 
+-    if (!(resource->access & WINED3D_RESOURCE_ACCESS_GPU))
++    if (!(resource->access & WINED3D_RESOURCE_ACCESS_GPU)
++            && !(!box && resource->type == WINED3D_RTYPE_TEXTURE_2D && wined3d_cpu_update_enabled()))
+     {
+         WARN("Resource %p is not GPU accessible.\n", resource);
+         return;
+@@ -5566,6 +5583,17 @@ HRESULT wined3d_device_init(struct wined3d_device *device, struct wined3d *wined
+     }
+ 
+     device->max_frame_latency = 3;
++    {
++        /* WINE_D3D_MAX_FRAME_LATENCY: presents the application may queue ahead of the CS thread. */
++        char value[8];
++        DWORD len = GetEnvironmentVariableA("WINE_D3D_MAX_FRAME_LATENCY", value, sizeof(value));
++
++        if (len && len < sizeof(value) && atoi(value) >= 1 && atoi(value) <= 16)
++        {
++            device->max_frame_latency = atoi(value);
++            ERR("WINE_D3D_MAX_FRAME_LATENCY: %u.\n", device->max_frame_latency);
++        }
++    }
+ 
+     if (!(device->cs = wined3d_cs_create(device, levels, level_count)))
+     {
+diff --git a/dlls/wined3d/glsl_shader.c b/dlls/wined3d/glsl_shader.c
+index b84fb39..19f9d25 100644
+--- a/dlls/wined3d/glsl_shader.c
++++ b/dlls/wined3d/glsl_shader.c
+@@ -7691,6 +7691,16 @@ static void shader_glsl_generate_fog_code(struct wined3d_string_buffer *buffer,
+             output, output);
+ }
+ 
++static BOOL wined3d_legacy_alpha_test_enabled(void)
++{
++    static int enabled = -1;
++    char value[8];
++
++    if (enabled < 0)
++        enabled = GetEnvironmentVariableA("WINE_D3D_LEGACY_ALPHA_TEST", value, sizeof(value)) && value[0] == '1';
++    return enabled;
++}
++
+ static void shader_glsl_generate_alpha_test(struct wined3d_string_buffer *buffer,
+         const struct wined3d_gl_info *gl_info, enum wined3d_cmp_func alpha_func)
+ {
+@@ -7711,7 +7721,10 @@ static void shader_glsl_generate_alpha_test(struct wined3d_string_buffer *buffer
+     if (alpha_func == WINED3D_CMP_ALWAYS)
+         return;
+ 
+-    if (alpha_func != WINED3D_CMP_NEVER)
++    if (alpha_func != WINED3D_CMP_NEVER && wined3d_legacy_alpha_test_enabled())
++        shader_addline(buffer, "if (!(floor(clamp(%s[0].a, 0.0, 1.0) * 255.0 + 0.5) %s floor(alpha_test_ref * 255.0 + 0.5)))\n",
++                get_fragment_output(gl_info), comparison_operator[alpha_func - WINED3D_CMP_NEVER]);
++    else if (alpha_func != WINED3D_CMP_NEVER)
+         shader_addline(buffer, "if (!(%s[0].a %s alpha_test_ref))\n",
+                 get_fragment_output(gl_info), comparison_operator[alpha_func - WINED3D_CMP_NEVER]);
+     shader_addline(buffer, "    discard;\n");
+diff --git a/dlls/wined3d/wined3d_private.h b/dlls/wined3d/wined3d_private.h
+index cb1ca03..799938d 100644
+--- a/dlls/wined3d/wined3d_private.h
++++ b/dlls/wined3d/wined3d_private.h
+@@ -2494,6 +2494,7 @@ bool wined3d_driver_info_init(struct wined3d_driver_info *driver_info,
+ #define UPLOAD_BO_UPLOAD_ON_UNMAP   0x1
+ #define UPLOAD_BO_RENAME_ON_UNMAP   0x2
+ #define UPLOAD_BO_FREE_ON_UNMAP     0x4
++#define UPLOAD_BO_NOOVERWRITE       0x8
+ 
+ struct upload_bo
+ {
+@@ -3863,7 +3864,14 @@ static inline BOOL wined3d_ge_wrap(ULONG x, ULONG y)
+ }
+ C_ASSERT(WINED3D_CS_QUEUE_SIZE < UINT_MAX / 4);
+ 
+-static inline void wined3d_resource_wait_idle(const struct wined3d_resource *resource)
++/* WINE_D3D_WAIT_STATS=1: count the application thread's waits for the CS thread (Empire Earth tools). */
++#define WINED3D_WAIT_IDLE 1
++#define WINED3D_WAIT_FINISH 2
++#define WINED3D_WAIT_FULL 3
++extern int wined3d_wait_stats_on;
++void wined3d_wait_stats_add(unsigned int kind, ULONG_PTR where, unsigned int type, unsigned int spins);
++
++static inline void wined3d_resource_wait_idle_at(const struct wined3d_resource *resource, unsigned int line)
+ {
+     const struct wined3d_cs *cs = resource->device->cs;
+     ULONG access_time, tail, head;
+@@ -3908,7 +3916,10 @@ static inline void wined3d_resource_wait_idle(const struct wined3d_resource *res
+ 
+         wined3d_pause(&spin_count);
+     }
++    if (wined3d_wait_stats_on)
++        wined3d_wait_stats_add(WINED3D_WAIT_IDLE, line, resource->type, spin_count);
+ }
++#define wined3d_resource_wait_idle(resource) wined3d_resource_wait_idle_at(resource, __LINE__)
+ 
+ struct wined3d_buffer
+ {
+diff --git a/dlls/winewayland.drv/wayland_pointer.c b/dlls/winewayland.drv/wayland_pointer.c
+index 0c190a9..49b3f0d 100644
+--- a/dlls/winewayland.drv/wayland_pointer.c
++++ b/dlls/winewayland.drv/wayland_pointer.c
+@@ -1004,6 +1004,40 @@ BOOL WAYLAND_SetCursorPos(INT x, INT y)
+     return TRUE;
+ }
+ 
++/* WINE_WAYLAND_RAW_WARP: the cursor position in raw (output) coordinates, from wineserver */
++static BOOL get_raw_cursor_pos(POINT *pos)
++{
++    static int enabled = -1;
++    static unsigned int logged;
++    POINT logical = *pos;
++    BOOL ret;
++
++    if (enabled < 0)
++    {
++        const char *value = getenv("WINE_WAYLAND_RAW_WARP");
++        enabled = value && value[0] == '1';
++    }
++    if (!enabled) return FALSE;
++
++    SERVER_START_REQ(set_cursor)
++    {
++        req->flags = 0;
++        if ((ret = !wine_server_call(req)))
++        {
++            pos->x = reply->new_x;
++            pos->y = reply->new_y;
++        }
++    }
++    SERVER_END_REQ;
++    if (ret && (pos->x != logical.x || pos->y != logical.y) && logged < 200)
++    {
++        logged++;
++        WARN("raw cursor %d,%d (thread coordinates %d,%d)\n",
++             (int)pos->x, (int)pos->y, (int)logical.x, (int)logical.y);
++    }
++    return ret;
++}
++
+ /***********************************************************************
+  *	     WAYLAND_ClipCursor
+  */
+@@ -1020,6 +1054,7 @@ BOOL WAYLAND_ClipCursor(const RECT *clip, BOOL reset)
+     TRACE("clip=%s reset=%d\n", wine_dbgstr_rect(clip), reset);
+ 
+     NtUserGetCursorPos(&cursor_pos);
++    get_raw_cursor_pos(&cursor_pos);
+     hwnd = NtUserGetForegroundWindow();
+ 
+     if (!(data = wayland_win_data_get(hwnd))) return FALSE;
+diff --git a/dlls/winewayland.drv/wayland_surface.c b/dlls/winewayland.drv/wayland_surface.c
+index e02028a..7f8f0d2 100644
+--- a/dlls/winewayland.drv/wayland_surface.c
++++ b/dlls/winewayland.drv/wayland_surface.c
+@@ -685,6 +685,17 @@ static void wayland_surface_reconfigure_size(struct wayland_surface *surface,
+  *
+  * Reconfigures the subsurface covering the client area.
+  */
++static BOOL wayland_client_on_top(void)
++{
++    static int enabled = -1;
++    if (enabled < 0)
++    {
++        const char *v = getenv("WINE_WAYLAND_CLIENT_ON_TOP");
++        enabled = v && *v && *v != '0';
++    }
++    return enabled;
++}
++
+ static void wayland_surface_reconfigure_client(struct wayland_surface *surface,
+                                                struct wayland_client_surface *client,
+                                                const RECT *client_rect)
+@@ -699,7 +710,8 @@ static void wayland_surface_reconfigure_client(struct wayland_surface *surface,
+     if (client->wl_subsurface)
+     {
+         wl_subsurface_set_position(client->wl_subsurface, rect.left, rect.top);
+-        wl_subsurface_place_above(client->wl_subsurface, surface->wl_surface);
++        if (!wayland_client_on_top())
++            wl_subsurface_place_above(client->wl_subsurface, surface->wl_surface);
+     }
+ 
+     if (rect.left != rect.right && rect.top != rect.bottom)
+@@ -1202,11 +1214,15 @@ static void wayland_client_surface_present(struct client_surface *client, HDC hd
+     HWND hwnd = client->hwnd, toplevel = client->toplevel;
+     struct wayland_surface *wayland_surface;
+     struct wayland_win_data *data;
++    BOOL raise = FALSE;
+ 
+     if (!(data = wayland_win_data_get(toplevel))) return;
+ 
+     if ((wayland_surface = data->wayland_surface))
+     {
++        /* last_client is the client whose subsurface was created last (the top one). */
++        if (wayland_client_on_top() && wayland_surface->last_client != surface)
++            raise = surface->wl_subsurface != NULL;
+         wayland_surface_ensure_contents(wayland_surface);
+ 
+         /* Handle any processed configure request, to ensure the related
+@@ -1221,6 +1237,14 @@ static void wayland_client_surface_present(struct client_surface *client, HDC hd
+ 
+     wayland_win_data_release(data);
+ 
++    if (raise)
++    {
++        /* Re-create the subsurface: a new subsurface is stacked above all its siblings. */
++        TRACE("raising %s\n", debugstr_client_surface(client));
++        wayland_client_surface_attach(surface, NULL, NULL);
++        wayland_client_surface_attach(surface, toplevel, &client->monitor_rect);
++    }
++
+     set_client_surface(hwnd, surface);
+ }
+ 
+@@ -1315,6 +1339,8 @@ void wayland_client_surface_attach(struct wayland_client_surface *client, HWND t
+ 
+         /* Present contents independently of the parent surface. */
+         wl_subsurface_set_desync(client->wl_subsurface);
++        /* A new subsurface is stacked on top of its siblings. */
++        surface->last_client = client;
+ 
+         client->toplevel = toplevel;
+     }
+diff --git a/dlls/winewayland.drv/waylanddrv.h b/dlls/winewayland.drv/waylanddrv.h
+index 303efce..cecbd9a 100644
+--- a/dlls/winewayland.drv/waylanddrv.h
++++ b/dlls/winewayland.drv/waylanddrv.h
+@@ -305,6 +305,7 @@ struct wayland_surface
+     struct wayland_window_config window;
+     int content_width, content_height;
+     HCURSOR hcursor;
++    void *last_client; /* client surface that presented last (compared only, never dereferenced) */
+ };
+ 
+ /**********************************************************************
+diff --git a/server/user.h b/server/user.h
+index f1a1f07..1ba4e83 100644
+--- a/server/user.h
++++ b/server/user.h
+@@ -168,6 +168,7 @@ extern int rect_in_region( struct region *region, const struct rectangle *rect )
+ /* window functions */
+ 
+ extern struct process *get_top_window_owner( struct desktop *desktop );
++extern void refresh_desktop_monitor_dpi( struct desktop *desktop ); /* WINE_SERVER_MONITOR_DPI_REFRESH */
+ extern void get_virtual_screen_rect( struct desktop *desktop, struct rectangle *rect, int is_raw );
+ extern void post_desktop_message( struct desktop *desktop, unsigned int message,
+                                   lparam_t wparam, lparam_t lparam );
+diff --git a/server/window.c b/server/window.c
+index 385156a..b9df721 100644
+--- a/server/window.c
++++ b/server/window.c
+@@ -396,6 +396,44 @@ static void set_window_monitor_dpi( struct window *win )
+     SHARED_WRITE_END;
+ }
+ 
++/* WINE_SERVER_MONITOR_DPI_REFRESH: children take the parent's monitor dpi, as on creation */
++static void sync_children_monitor_dpi( struct window *win, struct list *list )
++{
++    struct window *child;
++
++    LIST_FOR_EACH_ENTRY( child, list, struct window, entry )
++    {
++        SHARED_WRITE_BEGIN( child->shared, window_shm_t )
++        {
++            shared->dpi     = win->shared->dpi;
++            shared->raw_dpi = win->shared->raw_dpi;
++        }
++        SHARED_WRITE_END;
++        sync_children_monitor_dpi( child, &child->children );
++        sync_children_monitor_dpi( child, &child->unlinked );
++    }
++}
++
++static void refresh_toplevel_monitor_dpi( struct list *list )
++{
++    struct window *win;
++
++    LIST_FOR_EACH_ENTRY( win, list, struct window, entry )
++    {
++        set_window_monitor_dpi( win );
++        sync_children_monitor_dpi( win, &win->children );
++        sync_children_monitor_dpi( win, &win->unlinked );
++    }
++}
++
++/* re-read the monitor dpi of all windows after the monitors changed (display mode change) */
++void refresh_desktop_monitor_dpi( struct desktop *desktop )
++{
++    if (!desktop->top_window) return;
++    refresh_toplevel_monitor_dpi( &desktop->top_window->children );
++    refresh_toplevel_monitor_dpi( &desktop->top_window->unlinked );
++}
++
+ /* attach or detach the parent window thread input if necessary */
+ static void attach_parent_thread( struct window *win, bool attach )
+ {
+diff --git a/server/winstation.c b/server/winstation.c
+index e2aad1e..a140d2c 100644
+--- a/server/winstation.c
++++ b/server/winstation.c
+@@ -22,6 +22,8 @@
+ 
+ #include <stdio.h>
+ #include <stdarg.h>
++#include <stdlib.h>
++#include <string.h>
+ #include <sys/types.h>
+ 
+ #include "ntstatus.h"
+@@ -644,6 +646,21 @@ DECL_HANDLER(set_winstation_monitors)
+     if (size && (winstation->monitors = memdup( get_req_data(), size )))
+         winstation->monitor_count = size / sizeof(*winstation->monitors);
+ 
++    {
++        static int enabled = -1;
++
++        if (enabled < 0)
++        {
++            const char *value = getenv( "WINE_SERVER_MONITOR_DPI_REFRESH" );
++            enabled = value && value[0] == '1';
++        }
++        if (enabled)
++        {
++            LIST_FOR_EACH_ENTRY(desktop, &winstation->desktops, struct desktop, entry)
++                refresh_desktop_monitor_dpi( desktop );
++        }
++    }
++
+     reply->serial = winstation->monitor_serial;
+     release_object( winstation );
+ }

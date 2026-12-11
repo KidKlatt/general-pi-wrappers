@@ -133,6 +133,7 @@
             }
           },
           "main_exe": { "type": "string" },
+          "user_files": { "type": "array", "description": "Further files the user must supply next to the images (matched by name only).", "items": { "type": "object", "required": ["name", "what"], "properties": { "name": { "type": "string" }, "what": { "type": "string" } } } },
           "expansion_exe": { "type": "string" },
           "notes": { "type": "string" }
         }

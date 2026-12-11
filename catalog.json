@@ -187,6 +187,74 @@
       ]
     },
     {
+      "slug": "rise-of-nations-gold",
+      "short_id": "ron",
+      "title": "Rise of Nations: Gold Edition",
+      "path": "games/rise-of-nations-gold",
+      "wrapper_version": "0.9.0",
+      "tag": "rise-of-nations-gold/v0.9.0",
+      "status": "playable",
+      "min_manager_version": "0.2.0",
+      "setup_interface": 1,
+      "uninstall": true,
+      "summary": "Beta. Rise of Nations and Thrones and Patriots, full screen on a private Hangover 11.16 + FEX with five Wine files rebuilt from source. Not a GOG game: you supply images of your two discs (RONGOLD1, RONGOLD2) AND patched nations.exe and patriots.exe; the setup needs all four files, plus your product keys at the first start.",
+      "known_issues": 6,
+      "requirements": {
+        "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+        "disk_gb": 10,
+        "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
+        "setup_time": "about 7 minutes on a Pi 5; not timed on a Pi 4"
+      },
+      "performance": [
+        {
+          "device": "pi5",
+          "ram_gb": 8,
+          "config": "default setup (config/profile-play.env)",
+          "fps_typical": 43,
+          "fps_low": 9,
+          "rating": "playable"
+        },
+        {
+          "device": "pi4",
+          "ram_gb": 4,
+          "config": "default setup (config/profile-play.env)",
+          "fps_typical": 18,
+          "fps_low": null,
+          "rating": null
+        }
+      ],
+      "products": [
+        {
+          "product_id": "iso:rise-of-nations-gold",
+          "title": "Rise of Nations: Gold Edition",
+          "gog_build_id": null,
+          "gog_installer_build": null,
+          "files": [
+            {
+              "name": "CD [RONGOLD1].iso",
+              "bytes": 598581248,
+              "sha256": "0089cd3ff686b825d428561c9a4a116853aeefd9822a18153d179c9061f19569"
+            },
+            {
+              "name": "CD [RONGOLD2].iso",
+              "bytes": 522156032,
+              "sha256": "734dd9d6b9f9d871d469d17acadb2a63b9547c2076012bfebe0ef4daa44c919d"
+            }
+          ],
+          "user_files": [
+            {
+              "name": "nations.exe",
+              "what": "patched executable of the base game"
+            },
+            {
+              "name": "patriots.exe",
+              "what": "patched executable of Thrones and Patriots"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "slug": "shogun-total-war",
       "short_id": "stw",
       "title": "Shogun: Total War - Warlord Edition",
