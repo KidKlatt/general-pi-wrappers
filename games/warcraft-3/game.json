@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "slug": "warcraft-3",
+  "short_id": "wc3",
+  "title": "Warcraft III: Reign of Chaos",
+  "wrapper": {
+    "version": "0.1.0",
+    "status": "in-progress",
+    "phase": "Preliminary: setup and play tested on a Pi 4; battle measured on a Pi 5 and a Pi 4",
+    "updated": "2026-12-12",
+    "public_repo": null,
+    "changelog": "CHANGELOG.md"
+  },
+  "gog_products": [],
+  "iso_sources": [
+    {
+      "title": "Warcraft III: Reign of Chaos",
+      "volume_label": "WARCRAFT_III",
+      "format": "iso",
+      "files": [
+        {
+          "name": "CD [Warcraft III].iso",
+          "bytes": 662675456,
+          "sha256": "c2165fd3ff22e76127c13baff845570b52f6481def519784335b844a9e240057"
+        }
+      ],
+      "main_exe": "war3.exe",
+      "notes": "Not sold on GOG. An image of the user's own retail CD (2002, installer 1.00C) and Blizzard's 1.27b patch are both required: the disc's game file has copy protection that does not run here, 1.27b has none. The wrapper supplies neither. The CD key is typed into Blizzard's installer.",
+      "patch": {
+        "name": "War3ROC_127b_English.exe",
+        "bytes": 31083760,
+        "sha256": "a431888d27317560c9c8a96821b74e9fc2d6a696c4108fa0c9fcce5b99636c9c",
+        "publisher": "Blizzard Entertainment, Inc. (Authenticode, DigiCert)",
+        "result_version": "1.27.1.7085"
+      },
+      "user_files": [
+        {
+          "name": "War3ROC_127b_English.exe",
+          "what": "Blizzard's official 1.27b patch for Reign of Chaos"
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "device": "pi5",
+      "ram_gb": 8,
+      "resolution": "1920x1080 screen",
+      "config": "default setup (config/profile-play.env): Hangover 11.16 + FEX, game's OpenGL, 800x600 scaled to the screen, the game's own choice of detail",
+      "fps": {
+        "typical": 57,
+        "low": 48.4,
+        "scene": "Night Elf campaign, last mission (Mount Hyjal battle): mean of four 50-second windows (58.0, 56.4, 55.8, 57.5), lowest reading 48.4; the screen limits it to 60"
+      },
+      "tested": [
+        "menus",
+        "campaign battle",
+        "movies with sound"
+      ],
+      "rating": null,
+      "result": "Measured in the workshop with the same settings, driven by a script. Startup intro and campaign movies play full screen at 24 FPS with sound. This setup.sh and play.sh have not been run on a Pi 5, and save and load were not tried there.",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland, 4 KB-page kernel (kernel8.img)",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi-wc3.env"
+    },
+    {
+      "device": "pi4",
+      "ram_gb": 4,
+      "resolution": "2240x1400 screen",
+      "config": "default setup (config/profile-play.env): Hangover 11.16 + FEX, game's OpenGL, 800x600 scaled to the screen, low detail (set by setup.sh on a Pi 4)",
+      "fps": {
+        "typical": 27,
+        "low": 15.9,
+        "scene": "The same battle: 26.8 to 27.4 on average, lowest reading 15.9"
+      },
+      "tested": [
+        "setup (Blizzard's installer step replaced by a copy)",
+        "menus",
+        "campaign mission start",
+        "campaign battle",
+        "movies with sound",
+        "save/load",
+        "exit"
+      ],
+      "rating": null,
+      "result": "FPS measured in the workshop with the same settings, driven by a script. setup.sh and play.sh tested on this Pi at 1920x1080. No human play-test yet.",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi-wc3.env"
+    }
+  ],
+  "notes": {
+    "summary": "Preliminary. Reign of Chaos 1.27b, full screen on a private Hangover 11.16 + FEX. Not a GOG game: you supply an image of your own disc (WARCRAFT_III) AND Blizzard's 1.27b patch, and you click through Blizzard's installer and type your CD key during the setup.",
+    "known_issues": [
+      "The setup is not fully automatic: Blizzard's installer opens on the Pi's screen and needs you and your CD key.",
+      "On one day of testing, campaign movies closed the game on a Pi 5 (X error BadRROutput). It did not happen again later; the cause was not found.",
+      "setup.sh has not yet been run on a Pi 5; the same install made by hand works there.",
+      "The Frozen Throne, Battle.net and multiplayer have not been tried.",
+      "Large battles drop below 20 FPS at moments on a Pi 4."
+    ],
+    "tips": [
+      "Put the disc image and War3ROC_127b_English.exe in the same folder.",
+      "Press Escape to skip a movie.",
+      "After changing to a widescreen resolution in the game's options, restart the game: until then the side bars cover the edges of the picture."
+    ]
+  },
+  "requirements": {
+    "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop (the setup needs its screen)",
+    "disk_gb": 8,
+    "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
+    "setup_time": "about 4 minutes on a Pi 4, plus Blizzard's installer"
+  },
+  "stack": {
+    "track": "hangover",
+    "wine": "Hangover 11.16, private copy in <home>/hangover (unpacked from the official release by setup.sh)",
+    "emulator": "FEX (Hangover libwow64fex.dll), FEX_X87REDUCEDPRECISION=1, FEX_TSOENABLED=0",
+    "renderer": "game OpenGL (-opengl), verified",
+    "notes": "winegstreamer disabled; LAV Filters 0.74.1 for the movies; seenintromovie=1; Video lockfb=0; Windows XP",
+    "display": "full screen, EmulateModeset=Y and Managed=N in the prefix, 4:3 scaled with black side bars (tools/sidebars)"
+  },
+  "depends_on": [],
+  "provides": [],
+  "entry_points": {
+    "setup": "scripts/pi/setup.sh",
+    "setup_interface": 1,
+    "setup_options": [],
+    "play": "scripts/pi/play.sh",
+    "play_options": [
+      {
+        "option": "--fps",
+        "label": "FPS counter",
+        "help": "Mesa's frame-rate counter in the top left corner"
+      }
+    ],
+    "uninstall": "scripts/pi/uninstall.sh",
+    "desktop": [
+      "config/desktop/Warcraft-III.desktop"
+    ]
+  }
+}
