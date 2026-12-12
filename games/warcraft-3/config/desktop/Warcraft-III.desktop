@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Warcraft III: Reign of Chaos
+Comment=Play Warcraft III: Reign of Chaos (Hangover Wine, full screen)
+Exec=@GAME_HOME@/scripts/pi/play.sh
+Icon=@GAME_HOME@/icon.png
+Terminal=false
+Categories=Game;StrategyGame;
