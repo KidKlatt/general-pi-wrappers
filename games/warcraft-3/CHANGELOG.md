@@ -3,6 +3,19 @@
 Versions are the wrapper's own (`game.json` → `wrapper.version`). Each entry names the disc and
 patch it was tested against.
 
+## 0.1.1 — 2026-12-12 (preliminary)
+
+Test results only; the scripts are those of 0.1.0. Same disc and patch.
+
+- Setup and play tested on a Pi 5 (8 GB, Debian 13, 4 KB-page kernel, 1920x1080) from an empty game
+  home: Blizzard's installer opened, with the same stand-in as below for clicking through it; the
+  result is file for file the same as the install made by hand there. No packages were added.
+- Played there with `play.sh`: menu, Prologue movie with sound (24 frames per second) and skipping it,
+  first mission, save, load, Quit, refusal of a second copy, stopping the script, `uninstall.sh`.
+  Last Night Elf battle: 57.3, 57.8, 57.9 and 56.8 FPS in four 50-second windows, lowest 50.4.
+- **Still not tested:** one run of `setup.sh` with a person typing the CD key, a human play-test, a
+  long session, a Pi that never had the game, other languages, The Frozen Throne, multiplayer.
+
 ## 0.1.0 — 2026-12-12 (preliminary)
 
 First published version, status `in-progress`. Retail CD (2002, installer 1.00C, volume label

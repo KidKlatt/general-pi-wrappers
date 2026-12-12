@@ -5,7 +5,7 @@ copy of Hangover 11.16 with its FEX x86 back-end, always full screen. The game i
 **you supply an image of your own disc, its CD key and Blizzard's 1.27b patch.** Nothing from the
 game is in this repository and its files are changed only by Blizzard's own patch.
 
-**Status: preliminary (0.1.0).** See [CHANGELOG.md](CHANGELOG.md) for what was tested.
+**Status: preliminary (0.1.1).** See [CHANGELOG.md](CHANGELOG.md) for what was tested.
 
 | Frames per second | Pi 5 (8 GB), 1920x1080 screen | Pi 4 (4 GB), 2240x1400 screen |
 |---|---|---|

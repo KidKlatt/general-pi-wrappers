@@ -447,19 +447,19 @@
       "short_id": "wc3",
       "title": "Warcraft III: Reign of Chaos",
       "path": "games/warcraft-3",
-      "wrapper_version": "0.1.0",
-      "tag": "warcraft-3/v0.1.0",
+      "wrapper_version": "0.1.1",
+      "tag": "warcraft-3/v0.1.1",
       "status": "in-progress",
       "min_manager_version": "0.2.0",
       "setup_interface": 1,
       "uninstall": true,
       "summary": "Preliminary. Reign of Chaos 1.27b, full screen on a private Hangover 11.16 + FEX. Not a GOG game: you supply an image of your own disc (WARCRAFT_III) AND Blizzard's 1.27b patch, and you click through Blizzard's installer and type your CD key during the setup.",
-      "known_issues": 5,
+      "known_issues": 4,
       "requirements": {
         "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop (the setup needs its screen)",
         "disk_gb": 8,
         "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
-        "setup_time": "about 4 minutes on a Pi 4, plus Blizzard's installer"
+        "setup_time": "about 2 minutes on a Pi 5 and 4 on a Pi 4, plus Blizzard's installer"
       },
       "performance": [
         {

@@ -4,9 +4,9 @@
   "short_id": "wc3",
   "title": "Warcraft III: Reign of Chaos",
   "wrapper": {
-    "version": "0.1.0",
+    "version": "0.1.1",
     "status": "in-progress",
-    "phase": "Preliminary: setup and play tested on a Pi 4; battle measured on a Pi 5 and a Pi 4",
+    "phase": "Preliminary: setup and play tested on a Pi 5 and a Pi 4",
     "updated": "2026-12-12",
     "public_repo": null,
     "changelog": "CHANGELOG.md"
@@ -50,15 +50,19 @@
       "fps": {
         "typical": 57,
         "low": 48.4,
-        "scene": "Night Elf campaign, last mission (Mount Hyjal battle): mean of four 50-second windows (58.0, 56.4, 55.8, 57.5), lowest reading 48.4; the screen limits it to 60"
+        "scene": "Night Elf campaign, last mission (Mount Hyjal battle), started with play.sh: mean of four 50-second windows 57.5, lowest reading 50.4; an earlier workshop run of the same battle: 56.9, lowest 48.4. The screen limits it to 60"
       },
       "tested": [
+        "setup (Blizzard's installer step replaced by a copy)",
         "menus",
+        "campaign mission start",
         "campaign battle",
-        "movies with sound"
+        "movies with sound",
+        "save/load",
+        "exit"
       ],
       "rating": null,
-      "result": "Measured in the workshop with the same settings, driven by a script. Startup intro and campaign movies play full screen at 24 FPS with sound. This setup.sh and play.sh have not been run on a Pi 5, and save and load were not tried there.",
+      "result": "setup.sh and play.sh tested on this Pi from an empty folder. Driven by a script; no human play-test of this setup yet.",
       "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland, 4 KB-page kernel (kernel8.img)",
       "profile": "config/profile-play.env",
       "device_file": "config/pi-wc3.env"
@@ -94,7 +98,6 @@
     "known_issues": [
       "The setup is not fully automatic: Blizzard's installer opens on the Pi's screen and needs you and your CD key.",
       "On one day of testing, campaign movies closed the game on a Pi 5 (X error BadRROutput). It did not happen again later; the cause was not found.",
-      "setup.sh has not yet been run on a Pi 5; the same install made by hand works there.",
       "The Frozen Throne, Battle.net and multiplayer have not been tried.",
       "Large battles drop below 20 FPS at moments on a Pi 4."
     ],
@@ -108,7 +111,7 @@
     "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop (the setup needs its screen)",
     "disk_gb": 8,
     "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
-    "setup_time": "about 4 minutes on a Pi 4, plus Blizzard's installer"
+    "setup_time": "about 2 minutes on a Pi 5 and 4 on a Pi 4, plus Blizzard's installer"
   },
   "stack": {
     "track": "hangover",
