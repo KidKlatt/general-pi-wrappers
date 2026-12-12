@@ -18,7 +18,7 @@ repository [General_Pi_Workshop](https://github.com/KidKlatt/General_Pi_Workshop
 | [games/civilization-3](games/civilization-3/) | Sid Meier's Civilization III Complete | `1471405734` | 0.12.2 | playable (setup.sh, widescreen) |
 | [games/age-of-empires-gold](games/age-of-empires-gold/) | Age of Empires: Gold Edition | CD ISO (`AOE.ISO`) | 0.2.0 | playable, Phase 5 (smooth; true 1280x720 via UPatch HD) |
 | [games/empire-earth-gold](games/empire-earth-gold/) | Empire Earth Gold Edition | `1207658777` | 0.9.0 | beta: playable on a Pi 4; large battles slow |
-| [games/cossacks-art-of-war](games/cossacks-art-of-war/) | Cossacks: The Art of War | `1207662823` | 0.1.0 | preliminary, Phase 4: 22-27 FPS full screen at 1280x800; setup.sh not yet run on a Pi |
+| [games/cossacks-art-of-war](games/cossacks-art-of-war/) | Cossacks: The Art of War | `1207662823` | 0.9.0 | beta: 28-30 FPS at 1920x1080 on a Pi 5, 22-27 at 1280x800 on a Pi 4; no sound yet |
 | [games/rise-of-nations-gold](games/rise-of-nations-gold/) | Rise of Nations: Gold Edition (with Thrones and Patriots) | two CD ISOs **and** patched `nations.exe`, `patriots.exe` (all user-supplied) | 0.9.0 | beta: played on a Pi 5; base game runs on a Pi 4 |
 
 The machine-readable version of this table is [catalog.json](catalog.json), generated from each

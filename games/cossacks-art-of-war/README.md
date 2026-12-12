@@ -1,54 +1,64 @@
-# Cossacks: The Art of War on a Raspberry Pi 4
+# Cossacks: The Art of War on a Raspberry Pi 5 or 4
 
-Runs your GOG copy of **Cossacks: The Art of War** on a Raspberry Pi 4 through Hangover 11.16
-with its WowBox64 x86 back-end and `cnc-ddraw`, borderless full screen. **You need your own copy
-of the game** (the GOG offline installer); nothing from the game is in this repository and the
-game's executable is not modified.
+Runs your GOG copy of **Cossacks: The Art of War** on a Raspberry Pi through Hangover 11.16 with
+its WowBox64 x86 back-end and `cnc-ddraw`, always full screen. **You need your own copy of the
+game** (the GOG offline installer); nothing from the game is in this repository and the game's
+executable is not modified.
 
-**Status: preliminary (0.1.0).** The play setup is measured; this folder's `setup.sh` has not yet
-been run on a Pi. See [CHANGELOG.md](CHANGELOG.md).
+**Status: beta (0.9.0).** See [CHANGELOG.md](CHANGELOG.md) for what was tested.
 
-Measured on a Pi 4 (4 GB), counting real game frames: **24 FPS** in the credits battle (hundreds
-of units) and **22-27 FPS** in a live skirmish, at a 1280x800 display mode that the monitor
-scales to the whole screen. The cost on a Pi 4 grows with the size of the picture, not with the
-game's resolution or the battle: the same battle at a native 2240x1400 runs 11 FPS. Save and load
-work. Sound is off (it crackled).
+| Real game frames per second | Pi 5 (8 GB), 1920x1080 | Pi 4 (4 GB), 1280x800 |
+|---|---|---|
+| Credits battle, hundreds of units | 28-29 | 23-24 |
+| Skirmish | 30 | 22-27 |
+
+Sound is off: it crackled on the Pi 4 and has not been tried on the Pi 5.
 
 ## Setup
 
-On the Pi (64-bit Raspberry Pi OS / Debian 13 "trixie", labwc desktop), from a copy of this
-folder, with your GOG installer `setup_cossacks_art_of_war_2.1.0.13.exe` (237,844,672 B, SHA-256
+You need 64-bit Raspberry Pi OS / Debian 13 "trixie" with its normal desktop, about 7 GB free, and
+your GOG installer `setup_cossacks_art_of_war_2.1.0.13.exe` (237,844,672 B, SHA-256
 `1bc04d8bb95cecaf3f224fa9e627edf9b357bee49056ae502bdb0924fff36427`) in a folder such as
-`~/cossacks-installer`:
+`~/cossacks-installer`. A Pi 5 also needs the 4 KB-page kernel: add the line `kernel=kernel8.img`
+to `/boot/firmware/config.txt` and reboot (the script tells you if it is missing).
+
+On the Pi, from a copy of this folder:
 
 ```sh
 scripts/pi/setup.sh --installer ~/cossacks-installer --check   # checks only, changes nothing
 scripts/pi/setup.sh --installer ~/cossacks-installer
 ```
 
-It installs `innoextract`, `wlr-randr`, `imagemagick`, `curl`, `python3` and `ca-certificates`
-if missing, and Hangover 11.16 with WowBox64 (`hangover-wine`, `hangover-wowbox64`) from the
-official release if absent. apt is simulated first and stops if any installed package would be
-upgraded or removed, unless you add `--allow-upgrades`. It unpacks the game into `~/caow`
-(`--home DIR` for another place), creates the Wine prefix, installs `cnc-ddraw` 7.1.0.0 and a
-**Cossacks: The Art of War** shortcut (`~/.local/share/applications` and `~/Desktop`;
-`--no-desktop` skips it). Exit code 3 (`NEEDS YOU: ...`) means it stopped on something only you
-can fix.
+It takes about a minute on a Pi 5 and asks no questions. Everything goes into `~/caow`
+(`--home DIR` for another place):
+
+- Hangover 11.16 from its official release, unpacked inside the game home. A Wine you already have
+  is left alone. (If Hangover 11.16 with WowBox64 is already the system Wine, that one is used.)
+- The game, unpacked from your installer, its own Wine prefix, and `cnc-ddraw` 7.1.0.0.
+- A **Cossacks: The Art of War** shortcut on the desktop and in the menu (`--no-desktop` skips it).
+
+From apt it installs only what is missing of `innoextract`, `wlr-randr`, `imagemagick`, `curl`,
+`python3`, `ca-certificates` and the libraries Hangover needs. apt is simulated first, and setup
+stops if an installed package would be upgraded or removed, unless you add `--allow-upgrades`.
+Exit code 3 (`NEEDS YOU: ...`) means it stopped on something only you can fix. Running it again
+from a newer copy of this folder updates the scripts and settings and keeps the game and saves.
 
 ## Playing
 
-Start it from the shortcut or with `~/caow/scripts/pi/play.sh`. The screen switches to 1280x800
-(1280 wide in your screen's shape) and back when the game ends. Expect about a minute of black
-screen before the main menu. In a match, **F12** opens the game menu (save, load, quit).
+Start it from the shortcut or with `~/caow/scripts/pi/play.sh`. In a match, **F12** opens the game
+menu (save, load, Exit to Main Menu). Left idle in the main menu, the game plays its credits
+battle; **Escape** brings the menu back.
 
 | Option | Meaning |
 |---|---|
-| `--res auto` | Default: 1280 wide in the screen's shape. Best on a Pi 4. |
-| `--res WxH` | Another display mode, e.g. `1440x900` (~20 FPS on a Pi 4), `1680x1050`, `1920x1080` (for a Pi 5). If the screen does not offer it, the display is left alone and cnc-ddraw scales the game. |
-| `--res native` | Leave the display mode alone (slowest on a Pi 4). |
-| `--fps` | Mesa's counter. It shows ~60 because cnc-ddraw re-presents frames; it is not the game's frame rate. |
+| `--res auto` | Default: the largest mode with your screen's shape, up to 1920 wide on a Pi 5 and 1280 wide on a Pi 4. If that is not the current mode, the screen switches while the game runs and back when it ends. |
+| `--res WxH` | Another size, e.g. `1280x720`, `1440x900`, `1680x1050`. If the screen does not offer it, the screen mode is left alone and cnc-ddraw scales the picture. |
+| `--res native` | Leave the screen mode alone. |
+| `--fps` | Mesa's counter. It shows ~60 because cnc-ddraw repeats frames; it is not the game's frame rate. |
 
 The resolution chosen here replaces the one in the game's Options menu on each start.
+
+To remove the game with its saves: `~/caow/scripts/pi/uninstall.sh` (asks first).
 
 ## Files
 

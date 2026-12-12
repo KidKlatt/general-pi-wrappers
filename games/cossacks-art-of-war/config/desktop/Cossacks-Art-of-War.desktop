@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Cossacks: The Art of War
-Comment=Play Cossacks: The Art of War (Hangover Wine, full screen 1280 wide)
+Comment=Play Cossacks: The Art of War (Hangover Wine, full screen)
 Exec=@GAME_HOME@/scripts/pi/play.sh
 Icon=@GAME_HOME@/icon.png
 Terminal=false

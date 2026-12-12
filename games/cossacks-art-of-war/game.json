@@ -4,10 +4,10 @@
   "short_id": "caow",
   "title": "Cossacks: The Art of War",
   "wrapper": {
-    "version": "0.1.0",
-    "status": "in-progress",
-    "phase": "4 - Refinement (preliminary wrapper)",
-    "updated": "2026-12-07",
+    "version": "0.9.0",
+    "status": "playable",
+    "phase": "Beta: setup and play tested on a Pi 5; play settings measured on a Pi 4",
+    "updated": "2026-12-11",
     "public_repo": null,
     "changelog": "CHANGELOG.md"
   },
@@ -34,9 +34,34 @@
   ],
   "targets": [
     {
+      "device": "pi5",
+      "ram_gb": 8,
+      "resolution": "1920x1080",
+      "config": "Hangover 11.16 + WowBox64 (BOX64_DYNAREC_CALLRET=1), cnc-ddraw 7.1.0.0 as mdraw.dll, borderless full screen, singlecpu=false, play.sh --res auto",
+      "fps": {
+        "typical": 29,
+        "low": 28.3,
+        "scene": "Real game frames counted with wf-recorder. Credits battle (hundreds of units) 29.3 and 28.3 in two 15-second runs; a skirmish holds a steady 30 while scrolling and marching an army. Game clock runs at real time."
+      },
+      "tested": [
+        "setup from scratch",
+        "menus",
+        "skirmish",
+        "campaign mission start",
+        "save/load",
+        "exit",
+        "crash recovery"
+      ],
+      "rating": null,
+      "result": "Setup run on a Pi that had never had the game, then again after an uninstall. Seven-player skirmish with the largest starting armies: lost after about 7 minutes of game time, no slowdown before that; the game then stayed open on the defeat screen, 24 minutes in all, with flat memory (328 MB), 67.5 C peak and no throttling. Driven by a script; no human play-test yet, no late game, sound off.",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland, 4 KB-page kernel (kernel8.img)",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi4-caow.env"
+    },
+    {
       "device": "pi4",
       "ram_gb": 4,
-      "resolution": "1280x800 display mode (16:10 screen), scaled to the whole screen by the monitor",
+      "resolution": "1280x800 (16:10 screen; 1280x720 on 16:9), scaled to the whole screen by the monitor",
       "config": "Hangover 11.16 + WowBox64 (BOX64_DYNAREC_CALLRET=1), cnc-ddraw 7.1.0.0 as mdraw.dll, borderless full screen, singlecpu=false, play.sh --res auto",
       "fps": {
         "typical": 24.0,
@@ -52,33 +77,34 @@
         "L4",
         "L5"
       ],
-      "result": "Workshop experiments 27-48: skirmish, save and load, mouse alignment, display mode restored after exit and after a crash. Not yet: campaign mission on this setup, long session, human play-test.",
+      "result": "Skirmish, save and load, mouse, display mode restored after exit and after a crash. setup.sh itself has not been run on a Pi 4; a campaign mission was not tried there with these settings.",
       "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland",
       "profile": "config/profile-play.env",
       "device_file": "config/pi4-caow.env"
     }
   ],
   "notes": {
-    "summary": "Cossacks: The Art of War on Hangover 11.16 with WowBox64 and cnc-ddraw, borderless full screen. play.sh lowers the display mode to 1280 wide while the game runs (the picture size is the cost on a Pi 4) and restores it afterwards.",
+    "summary": "Cossacks: The Art of War on Hangover 11.16 with WowBox64 and cnc-ddraw, always full screen. 1920x1080 on a Pi 5; on a Pi 4 play.sh lowers the display mode to 1280 wide while the game runs (the picture size is the cost there) and restores it afterwards.",
     "known_issues": [
       "Sound is off: with sound on it crackled. Delete HKCU\\Software\\Wine\\Drivers Audio in the game's Wine prefix to try it.",
-      "About a minute of black screen at start before the main menu.",
+      "Black screen at start before the main menu: about 10 seconds on a Pi 5, about a minute on a Pi 4. Leaving with Exit takes about 20 seconds.",
       "The game's own Options > Video Resolution choice is replaced by play.sh's --res on every start.",
-      "Desktop icons may rearrange while the display mode is lowered; they return when the game ends."
+      "On a Pi 4, desktop icons may rearrange while the display mode is lowered; they return when the game ends."
     ],
     "tips": [
-      "Press F12 in a match for the game menu (save, load, quit); Escape does not open it.",
-      "A Pi 5 can try a larger mode: play.sh --res 1440x900, 1680x1050 or 1920x1080, or --res native."
+      "Press F12 in a match for the game menu (save, load, Exit to Main Menu); Escape does not open it.",
+      "Left idle in the main menu, the game plays its credits battle; press Escape to get the menu back.",
+      "The Resolution option changes the picture size: smaller is faster, larger is sharper."
     ]
   },
   "requirements": {
-    "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages",
-    "disk_gb": 1.5,
-    "tested_on": "Raspberry Pi 4 Model B (4 GB), Debian 13 trixie, Hangover 11.16",
-    "setup_time": null
+    "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+    "disk_gb": 7,
+    "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
+    "setup_time": "about 1 minute on a Pi 5 with an SSD; not timed on a Pi 4"
   },
   "stack": {
-    "emulation": "Hangover 11.16 (system install) with WowBox64 back-end (HODLL=wowbox64.dll, BOX64_DYNAREC_CALLRET=1)",
+    "emulation": "Hangover 11.16 (private copy in the game home) with WowBox64 back-end (HODLL=wowbox64.dll, BOX64_DYNAREC_CALLRET=1)",
     "wine": "Hangover 11.16 (win64 prefix <game home>/prefixes/hangover)",
     "graphics": "cnc-ddraw 7.1.0.0 installed as mdraw.dll (OpenGL, Bilinear), borderless full screen",
     "mesa": "System Mesa",
@@ -90,13 +116,7 @@
       }
     ]
   },
-  "depends_on": [
-    {
-      "project": "system",
-      "path": "/usr (hangover-wine 11.16, hangover-wowbox64)",
-      "what": "Hangover 11.16 with its WowBox64 back-end, installed by setup.sh from the official release if missing"
-    }
-  ],
+  "depends_on": [],
   "provides": [],
   "entry_points": {
     "setup": "scripts/pi/setup.sh",
@@ -114,12 +134,26 @@
         "id": "res",
         "label": "Resolution",
         "default": "auto",
-        "help": "Display mode while the game runs; the monitor scales it to the whole screen. Larger is sharper and slower.",
+        "help": "Screen mode while the game runs. Automatic uses up to 1920 wide on a Pi 5 and 1280 wide on a Pi 4.",
         "choices": [
           {
             "value": "auto",
-            "label": "1280 wide (Pi 4)",
+            "label": "Automatic",
             "args": []
+          },
+          {
+            "value": "1280x720",
+            "label": "1280x720",
+            "args": [
+              "--res=1280x720"
+            ]
+          },
+          {
+            "value": "1280x800",
+            "label": "1280x800",
+            "args": [
+              "--res=1280x800"
+            ]
           },
           {
             "value": "1440x900",
@@ -130,21 +164,21 @@
           },
           {
             "value": "1680x1050",
-            "label": "1680x1050 (Pi 5)",
+            "label": "1680x1050",
             "args": [
               "--res=1680x1050"
             ]
           },
           {
             "value": "1920x1080",
-            "label": "1920x1080 (Pi 5)",
+            "label": "1920x1080",
             "args": [
               "--res=1920x1080"
             ]
           },
           {
             "value": "native",
-            "label": "Screen's own mode",
+            "label": "Leave the screen mode alone",
             "args": [
               "--res=native"
             ]

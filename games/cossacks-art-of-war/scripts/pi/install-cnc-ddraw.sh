@@ -31,7 +31,7 @@ fi
 
 if [ ! -f "$SRC/ddraw.dll" ]; then
   mkdir -p "$T"
-  [ -f "$T/cnc-ddraw.zip" ] || curl -fL --retry 3 -o "$T/cnc-ddraw.zip" "$URL"
+  [ -f "$T/cnc-ddraw.zip" ] || curl -fL --retry 3 -sS -o "$T/cnc-ddraw.zip" "$URL"
   echo "$SHA  $T/cnc-ddraw.zip" | sha256sum -c - || { rm -f "$T/cnc-ddraw.zip"; exit 2; }
   rm -rf "$SRC"; mkdir -p "$SRC"
   if command -v unzip >/dev/null 2>&1; then

@@ -153,7 +153,7 @@ if ! done_ unpack && [ ! -f "$G/dmcr.exe" ]; then
   [ -n "$INSTALLER_DIR" ] || needs "give the folder with your GOG installer setup_cossacks_art_of_war_*.exe: --installer DIR"
   [ -n "$INST" ] || needs "no setup_cossacks_art_of_war_*.exe in $INSTALLER_DIR"
   FREE=$(df -Pk "$(existing_dir "$H_")" | awk 'NR==2{print $4}')
-  [ "$FREE" -gt 5000000 ] || needs "needs about 5 GB free in $H_ (Hangover 2.4 GB, its download, Wine prefix, game 0.4 GB)"
+  [ "$FREE" -gt 7000000 ] || needs "needs about 7 GB free in $H_ (Hangover 2.4 GB, Wine prefix 2.3 GB, game 0.4 GB, and room to unpack)"
 fi
 echo "game home: $H_"
 if [ "$CHECK" = 1 ]; then
@@ -230,7 +230,7 @@ if [ -f "$G/dmcr.exe" ]; then
 elif ! done_ unpack; then
   hash_installer
   rm -rf "$H_/game.x"
-  innoextract --gog -q -d "$H_/game.x" "$INST" || die "innoextract failed on $INST"
+  innoextract --gog -s -d "$H_/game.x" "$INST" || die "innoextract failed on $INST"
   [ -f "$H_/game.x/app/dmcr.exe" ] || die "dmcr.exe missing after unpacking $INST"
   rm -rf "$G" "$G.pristine"
   mv "$H_/game.x/app" "$G"
@@ -263,12 +263,8 @@ else
 fi
 
 step "DirectDraw wrapper (cnc-ddraw 7.1.0.0 as mdraw.dll)"
-if ! done_ cncddraw; then
-  "$H_/scripts/pi/install-cnc-ddraw.sh" || die "cnc-ddraw install failed"
-  mark cncddraw
-else
-  echo "already done"
-fi
+# Every time, so an update of this wrapper also brings its ddraw.ini.
+"$H_/scripts/pi/install-cnc-ddraw.sh" || die "cnc-ddraw install failed"
 
 step "Desktop shortcut and record"
 install_shortcuts

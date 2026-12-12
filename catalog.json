@@ -96,21 +96,29 @@
       "short_id": "caow",
       "title": "Cossacks: The Art of War",
       "path": "games/cossacks-art-of-war",
-      "wrapper_version": "0.1.0",
-      "tag": "cossacks-art-of-war/v0.1.0",
-      "status": "in-progress",
+      "wrapper_version": "0.9.0",
+      "tag": "cossacks-art-of-war/v0.9.0",
+      "status": "playable",
       "min_manager_version": "0.2.0",
       "setup_interface": 1,
       "uninstall": true,
-      "summary": "Cossacks: The Art of War on Hangover 11.16 with WowBox64 and cnc-ddraw, borderless full screen. play.sh lowers the display mode to 1280 wide while the game runs (the picture size is the cost on a Pi 4) and restores it afterwards.",
+      "summary": "Cossacks: The Art of War on Hangover 11.16 with WowBox64 and cnc-ddraw, always full screen. 1920x1080 on a Pi 5; on a Pi 4 play.sh lowers the display mode to 1280 wide while the game runs (the picture size is the cost there) and restores it afterwards.",
       "known_issues": 4,
       "requirements": {
-        "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages",
-        "disk_gb": 1.5,
-        "tested_on": "Raspberry Pi 4 Model B (4 GB), Debian 13 trixie, Hangover 11.16",
-        "setup_time": null
+        "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+        "disk_gb": 7,
+        "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
+        "setup_time": "about 1 minute on a Pi 5 with an SSD; not timed on a Pi 4"
       },
       "performance": [
+        {
+          "device": "pi5",
+          "ram_gb": 8,
+          "config": "Hangover 11.16 + WowBox64 (BOX64_DYNAREC_CALLRET=1), cnc-ddraw 7.1.0.0 as mdraw.dll, borderless full screen, singlecpu=false, play.sh --res auto",
+          "fps_typical": 29,
+          "fps_low": 28.3,
+          "rating": null
+        },
         {
           "device": "pi4",
           "ram_gb": 4,

@@ -13,9 +13,9 @@ Each download is pinned and its SHA-256 checked.
 
 | Component | Where it comes from | License (check the source) |
 |---|---|---|
-| Hangover 11.16 (`hangover-wine`, `hangover-wowbox64`) | https://github.com/AndreRH/hangover (official release `hangover_11.16_debian13_trixie_arm64.tar`, SHA-256 `b5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a`), only if not already installed | Hangover and its Wine are LGPL 2.1 or later; the WowBox64 back-end comes from Box64 (MIT). See the Hangover repository. |
+| Hangover 11.16 (`hangover-wine`, `hangover-wowbox64`) | https://github.com/AndreRH/hangover (official release `hangover_11.16_debian13_trixie_arm64.tar`, SHA-256 `b5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a`), unpacked into `<game home>/hangover`, not installed as the system Wine; skipped if Hangover 11.16 with WowBox64 is already the system Wine | Hangover and its Wine are LGPL 2.1 or later; the WowBox64 back-end comes from Box64 (MIT). See the Hangover repository. |
 | `cnc-ddraw` 7.1.0.0 | https://github.com/FunkyFr3sh/cnc-ddraw (`cnc-ddraw.zip`, SHA-256 `0b13ab89a64c9918189b1dadd449ef6ed3cb3b7b19cabd96d8adbd95505bb908`, installed by `scripts/pi/install-cnc-ddraw.sh`) | MIT (FunkyFr3sh). The release's `Shaders/` folder holds shaders by other authors with their own licenses; see the notes in each shader file. |
-| Debian / Raspberry Pi OS packages (`innoextract`, `wlr-randr`, `imagemagick`, `curl`, `python3`, `ca-certificates`), only those missing | apt | Each package's license is in `/usr/share/doc/<package>/copyright` on the Pi. |
+| Debian / Raspberry Pi OS packages (`innoextract`, `wlr-randr`, `imagemagick`, `curl`, `python3`, `ca-certificates`, and the libraries Hangover's Wine links against), only those missing | apt | Each package's license is in `/usr/share/doc/<package>/copyright` on the Pi. |
 
 ## Built on your Pi
 
