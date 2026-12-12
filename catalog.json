@@ -92,6 +92,59 @@
       ]
     },
     {
+      "slug": "cossacks-art-of-war",
+      "short_id": "caow",
+      "title": "Cossacks: The Art of War",
+      "path": "games/cossacks-art-of-war",
+      "wrapper_version": "0.9.0",
+      "tag": "cossacks-art-of-war/v0.9.0",
+      "status": "playable",
+      "min_manager_version": "0.2.0",
+      "setup_interface": 1,
+      "uninstall": true,
+      "summary": "Cossacks: The Art of War on Hangover 11.16 with WowBox64 and cnc-ddraw, always full screen. 1920x1080 on a Pi 5; on a Pi 4 play.sh lowers the display mode to 1280 wide while the game runs (the picture size is the cost there) and restores it afterwards.",
+      "known_issues": 4,
+      "requirements": {
+        "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+        "disk_gb": 7,
+        "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
+        "setup_time": "about 1 minute on a Pi 5 with an SSD; not timed on a Pi 4"
+      },
+      "performance": [
+        {
+          "device": "pi5",
+          "ram_gb": 8,
+          "config": "Hangover 11.16 + WowBox64 (BOX64_DYNAREC_CALLRET=1), cnc-ddraw 7.1.0.0 as mdraw.dll, borderless full screen, singlecpu=false, play.sh --res auto",
+          "fps_typical": 29,
+          "fps_low": 28.3,
+          "rating": null
+        },
+        {
+          "device": "pi4",
+          "ram_gb": 4,
+          "config": "Hangover 11.16 + WowBox64 (BOX64_DYNAREC_CALLRET=1), cnc-ddraw 7.1.0.0 as mdraw.dll, borderless full screen, singlecpu=false, play.sh --res auto",
+          "fps_typical": 24.0,
+          "fps_low": 21.8,
+          "rating": null
+        }
+      ],
+      "products": [
+        {
+          "product_id": "1207662823",
+          "title": "Cossacks - Art Of War",
+          "gog_build_id": null,
+          "gog_installer_build": null,
+          "files": [
+            {
+              "name": "setup_cossacks_art_of_war_2.1.0.13.exe",
+              "bytes": 237844672,
+              "sha256": "1bc04d8bb95cecaf3f224fa9e627edf9b357bee49056ae502bdb0924fff36427"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "slug": "empire-earth-gold",
       "short_id": "eeg",
       "title": "Empire Earth Gold Edition",
