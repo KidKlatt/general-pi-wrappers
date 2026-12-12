@@ -3,6 +3,21 @@
 Versions are the wrapper's own (`game.json` → `wrapper.version`). Each entry names the GOG
 build it was tested against.
 
+## 0.10.0 — 2026-12-12 (beta)
+
+Sound and music. Same GOG installer as 0.9.0. Tested on the same Pi 5.
+
+- Sound is on. `setup.sh` run again over 0.9.0 is enough; `play.sh` switches it on at the next start.
+- `PULSE_LATENCY_MSEC=60`: with Wine's default buffer the sound skipped 6-11 times in 45 seconds on
+  HDMI (five starts); with 60 ms never (five starts). No measurable cost: 30 real FPS in the
+  credits battle with sound.
+- Fixed: opening Options a second time muted the music. The game opens the Windows mixer thousands
+  of times there and Wine runs out of usable handles; `tools/mixfix` opens it once.
+  The volume shown in Options is now right each time, and Exit takes about 4 seconds instead of 20.
+- New option `--no-sound`.
+- `setup.sh` also installs `gcc-mingw-w64-i686` if missing, to build `tools/mixfix`.
+- **Not tested:** sound on a Pi 4 with these settings, and everything listed for 0.9.0.
+
 ## 0.9.0 — 2026-12-11 (beta)
 
 First version meant for others to try; status `playable`. Same GOG installer as 0.1.0

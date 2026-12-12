@@ -1,0 +1,17 @@
+LIBRARY minmm.dll
+EXPORTS
+  mciGetErrorStringA = minmmgsc.mciGetErrorStringA
+  mciSendCommandA = minmmgsc.mciSendCommandA
+  mixerClose = fix_mixerClose@4
+  mixerGetControlDetailsA = minmmgsc.mixerGetControlDetailsA
+  mixerGetLineControlsA = minmmgsc.mixerGetLineControlsA
+  mixerGetLineInfoA = minmmgsc.mixerGetLineInfoA
+  mixerGetNumDevs = minmmgsc.mixerGetNumDevs
+  mixerOpen = fix_mixerOpen@20
+  mixerSetControlDetails = minmmgsc.mixerSetControlDetails
+  mmioAscend = minmmgsc.mmioAscend
+  mmioClose = minmmgsc.mmioClose
+  mmioDescend = minmmgsc.mmioDescend
+  mmioOpenA = minmmgsc.mmioOpenA
+  mmioRead = minmmgsc.mmioRead
+  waveInGetDevCapsA = minmmgsc.waveInGetDevCapsA

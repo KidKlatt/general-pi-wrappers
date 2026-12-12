@@ -12,7 +12,7 @@
 #   --allow-upgrades  continue even if apt wants to upgrade or remove installed packages
 #                     (default: stop, so a Pi that also runs a server is not changed by surprise)
 #   --no-desktop      do not install the shortcut (desktop and app menu)
-#   --jobs N          accepted for the standard interface; nothing is built for this game
+#   --jobs N          accepted for the standard interface; only one tiny DLL is built
 #   --check           only check this Pi and the installer, change nothing
 #
 # Standard wrapper interface (general-pi-wrappers README, "Setup interface"). Exit codes:
@@ -52,10 +52,12 @@ HANGOVER_URL="https://github.com/AndreRH/hangover/releases/download/hangover-${H
 HANGOVER_SHA=b5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a
 INSTALLER_GLOB='setup_cossacks_art_of_war_*.exe'
 INSTALLER_SHA=1bc04d8bb95cecaf3f224fa9e627edf9b357bee49056ae502bdb0924fff36427
-# command:package. wlr-randr switches the display mode in play.sh; convert makes the icon.
-APT_CMDS=("innoextract:innoextract" "wlr-randr:wlr-randr" "convert:imagemagick" "curl:curl" "python3:python3")
+# command:package. wlr-randr switches the display mode in play.sh; convert makes the icon; mingw
+# builds tools/mixfix.
+APT_CMDS=("innoextract:innoextract" "wlr-randr:wlr-randr" "convert:imagemagick" "curl:curl" "python3:python3"
+          "i686-w64-mingw32-gcc:gcc-mingw-w64-i686")
 
-STEPS=8; STEP=0
+STEPS=9; STEP=0
 step()  { STEP=$((STEP+1)); printf '\n==> [%d/%d] %s\n' "$STEP" "$STEPS" "$*"; }
 die()   { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 needs() { printf '\nNEEDS YOU: %s\n' "$*" >&2; exit 3; }
@@ -168,9 +170,10 @@ fi
 
 step "Scripts and config into $H_"
 if [ "$SRC" != "$H_" ]; then
-  mkdir -p "$H_/scripts/pi" "$H_/config"
+  mkdir -p "$H_/scripts/pi" "$H_/config" "$H_/tools/mixfix"
   cp -f "$SRC"/scripts/pi/*.sh "$H_/scripts/pi/"
   cp -rf "$SRC"/config/. "$H_/config/"
+  cp -f "$SRC"/tools/mixfix/mixfix.* "$H_/tools/mixfix/"
   cp -f "$SRC/game.json" "$H_/game.json"
   [ -f "$SRC/THIRD-PARTY-NOTICES.md" ] && cp -f "$SRC/THIRD-PARTY-NOTICES.md" "$H_/THIRD-PARTY-NOTICES.md"
 fi
@@ -178,17 +181,13 @@ chmod +x "$H_"/scripts/pi/*.sh
 echo "done"
 
 step "Packages"
-if ! done_ packages; then
-  need=($(missing_apt))
-  if [ ${#need[@]} -gt 0 ]; then
-    sudo_ true || needs "needs sudo to install missing packages: ${need[*]}"
-    apt_install "${need[@]}"
-  else
-    echo "required tools are already installed."
-  fi
-  mark packages
+# Every time: a newer copy of this wrapper may need a package the first one did not.
+need=($(missing_apt))
+if [ ${#need[@]} -gt 0 ]; then
+  sudo_ true || needs "needs sudo to install missing packages: ${need[*]}"
+  apt_install "${need[@]}"
 else
-  echo "already done"
+  echo "required tools are already installed."
 fi
 
 step "Hangover $HANGOVER_VER (official release) into $H_/hangover"
@@ -254,8 +253,6 @@ elif ! done_ prefix; then
   WINEDLLOVERRIDES="mscoree=;mshtml=" timeout 300 $WINE_CMD wineboot -i </dev/null >/dev/null 2>&1 || true
   $WINESERVER_CMD -w </dev/null >/dev/null 2>&1 || true
   [ -f "$WINEPREFIX/system.reg" ] || die "wineboot did not create $WINEPREFIX"
-  # Sound off, as tested (it crackled): delete this value to try sound.
-  $WINE_CMD reg add 'HKCU\Software\Wine\Drivers' /v Audio /t REG_SZ /d '' /f </dev/null >/dev/null 2>&1 || true
   $WINESERVER_CMD -k </dev/null >/dev/null 2>&1 || true
   mark prefix
 else
@@ -265,6 +262,9 @@ fi
 step "DirectDraw wrapper (cnc-ddraw 7.1.0.0 as mdraw.dll)"
 # Every time, so an update of this wrapper also brings its ddraw.ini.
 "$H_/scripts/pi/install-cnc-ddraw.sh" || die "cnc-ddraw install failed"
+
+step "Music volume fix (tools/mixfix as minmm.dll)"
+"$H_/scripts/pi/install-mixfix.sh" || die "mixfix build or install failed"
 
 step "Desktop shortcut and record"
 install_shortcuts
