@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# setup.sh: set up Cossacks: The Art of War (GOG) on a Raspberry Pi 4: Hangover 11.16 with its
+# setup.sh: set up Cossacks: The Art of War (GOG) on a Raspberry Pi 4 or 5: Hangover 11.16 with its
 # WowBox64 x86 back-end, cnc-ddraw 7.1.0.0 as the game's mdraw.dll, borderless full screen.
+# Hangover is unpacked inside the game home, never installed as the system Wine. Only if Hangover
+# 11.16 is already the system Wine (with WowBox64) is that one used.
 # Run it ON THE PI from a copy of this folder (any place), as your normal user:
 #
 #   scripts/pi/setup.sh --installer ~/cossacks-installer
@@ -27,7 +29,7 @@ while [ $# -gt 0 ]; do
     --no-desktop) DESKTOP=0; shift ;;
     --jobs) [ $# -ge 2 ] || usage "--jobs needs a number"; JOBS="$2"; shift 2 ;;
     --check) CHECK=1; shift ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) usage "unknown option: $1" ;;
   esac
 done
@@ -52,9 +54,8 @@ INSTALLER_GLOB='setup_cossacks_art_of_war_*.exe'
 INSTALLER_SHA=1bc04d8bb95cecaf3f224fa9e627edf9b357bee49056ae502bdb0924fff36427
 # command:package. wlr-randr switches the display mode in play.sh; convert makes the icon.
 APT_CMDS=("innoextract:innoextract" "wlr-randr:wlr-randr" "convert:imagemagick" "curl:curl" "python3:python3")
-HANGOVER_PKGS=(hangover-wine hangover-wowbox64)
 
-STEPS=7; STEP=0
+STEPS=8; STEP=0
 step()  { STEP=$((STEP+1)); printf '\n==> [%d/%d] %s\n' "$STEP" "$STEPS" "$*"; }
 die()   { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 needs() { printf '\nNEEDS YOU: %s\n' "$*" >&2; exit 3; }
@@ -71,7 +72,13 @@ missing_apt() {
   done
   dpkg -s ca-certificates >/dev/null 2>&1 || echo ca-certificates
 }
-missing_pkgs() { local p; for p in "$@"; do dpkg -s "$p" >/dev/null 2>&1 || echo "$p"; done; }
+missing_pkgs() { local p; for p in "$@"; do dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q ' installed$' || echo "$p"; done; }
+system_hangover() {
+  local p
+  for p in hangover-wine hangover-wowbox64; do
+    case "$(dpkg-query -W -f='${Status} ${Version}' "$p" 2>/dev/null)" in *" installed $HANGOVER_VER"*) ;; *) return 1 ;; esac
+  done
+}
 
 apt_sim() {
   local sim
@@ -81,7 +88,7 @@ apt_sim() {
     [ "$ALLOW_UPGRADES" = 1 ] || needs "apt would upgrade or remove the packages above. Check them, then rerun with --allow-upgrades if that is fine."
   fi
 }
-apt_install() { apt_sim "$@"; sudo_ apt-get install -y --no-install-recommends "$@"; }
+apt_install() { sudo_ apt-get update -qq || true; apt_sim "$@"; sudo_ apt-get install -y --no-install-recommends "$@"; }
 
 hash_installer() {
   if [ "$(sha256sum "$INST" | cut -d' ' -f1)" = "$INSTALLER_SHA" ]; then T=yes; else T=no
@@ -133,24 +140,28 @@ step "Checks"
 [ "$(uname -m)" = aarch64 ] || needs "needs 64-bit Raspberry Pi OS (aarch64); this is $(uname -m)."
 . /etc/os-release
 [ "${VERSION_CODENAME:-}" = trixie ] || needs "needs Raspberry Pi OS / Debian 13 'trixie' (Hangover's package is built for it); this is ${PRETTY_NAME:-unknown}."
-[ "$(getconf PAGESIZE)" = 4096 ] || needs "the kernel uses $(getconf PAGESIZE)-byte pages; Hangover needs 4 KB pages."
+[ "$(getconf PAGESIZE)" = 4096 ] || needs "the kernel uses $(getconf PAGESIZE)-byte pages; Hangover needs 4 KB pages. On a Pi 5 add the line
+  kernel=kernel8.img
+to /boot/firmware/config.txt and reboot, then run this script again."
 INST=""
 if [ -n "$INSTALLER_DIR" ]; then
   [ -d "$INSTALLER_DIR" ] || needs "no such folder: $INSTALLER_DIR"
+  INSTALLER_DIR="$(cd "$INSTALLER_DIR" && pwd)"
   INST=$(find "$INSTALLER_DIR" -maxdepth 1 -type f -iname "$INSTALLER_GLOB" 2>/dev/null | sort | tail -1 || true)
 fi
 if ! done_ unpack && [ ! -f "$G/dmcr.exe" ]; then
   [ -n "$INSTALLER_DIR" ] || needs "give the folder with your GOG installer setup_cossacks_art_of_war_*.exe: --installer DIR"
   [ -n "$INST" ] || needs "no setup_cossacks_art_of_war_*.exe in $INSTALLER_DIR"
   FREE=$(df -Pk "$(existing_dir "$H_")" | awk 'NR==2{print $4}')
-  [ "$FREE" -gt 1500000 ] || needs "needs about 1.5 GB free in $H_ (game 0.4 GB, Wine prefix ~0.8 GB, downloads)"
+  [ "$FREE" -gt 5000000 ] || needs "needs about 5 GB free in $H_ (Hangover 2.4 GB, its download, Wine prefix, game 0.4 GB)"
 fi
 echo "game home: $H_"
 if [ "$CHECK" = 1 ]; then
   need=($(missing_apt))
   [ ${#need[@]} -eq 0 ] || { echo "apt will install: ${need[*]}"; apt_sim "${need[@]}"; }
-  hneed=($(missing_pkgs "${HANGOVER_PKGS[@]}"))
-  [ ${#hneed[@]} -eq 0 ] || echo "Hangover $HANGOVER_VER will be downloaded; apt will install: ${hneed[*]}"
+  if [ -x "$H_/hangover/usr/bin/wine" ]; then echo "Hangover: the copy in $H_/hangover is used."
+  elif system_hangover; then echo "Hangover: the installed system Wine is Hangover $HANGOVER_VER and is used."
+  else echo "Hangover $HANGOVER_VER will be downloaded and unpacked into $H_/hangover (system Wine untouched)."; fi
   [ -z "$INST" ] || hash_installer
   printf '\nREADY: this Pi can run the setup.\n'; exit 0
 fi
@@ -175,28 +186,40 @@ if ! done_ packages; then
   else
     echo "required tools are already installed."
   fi
-  hneed=($(missing_pkgs "${HANGOVER_PKGS[@]}"))
-  if [ ${#hneed[@]} -eq 0 ]; then
-    echo "Hangover: $(dpkg-query -W -f='${Version}' hangover-wine) with WowBox64 is installed."
-  else
-    sudo_ true || needs "needs sudo to install Hangover $HANGOVER_VER."
-    cd "$H_/downloads"
-    if [ ! -f "$HANGOVER_TAR" ]; then
-      curl -fL --retry 3 -o "$HANGOVER_TAR.part" "$HANGOVER_URL" && mv -f "$HANGOVER_TAR.part" "$HANGOVER_TAR"
-    fi
-    echo "$HANGOVER_SHA  $HANGOVER_TAR" | sha256sum -c - || die "Hangover checksum mismatch; delete $H_/downloads/$HANGOVER_TAR and retry."
-    mkdir -p "hangover-$HANGOVER_VER" && tar -xf "$HANGOVER_TAR" -C "hangover-$HANGOVER_VER"
-    debs=()
-    for p in "${hneed[@]}"; do
-      d=$(ls "$H_/downloads/hangover-$HANGOVER_VER/${p}_"*_arm64.deb 2>/dev/null | head -1)
-      [ -n "$d" ] || die "no ${p}_*_arm64.deb in the Hangover $HANGOVER_VER archive"
-      debs+=("$d")
-    done
-    apt_install "${debs[@]}"
-  fi
   mark packages
 else
   echo "already done"
+fi
+
+step "Hangover $HANGOVER_VER (official release) into $H_/hangover"
+if [ -x "$H_/hangover/usr/bin/wine" ]; then
+  echo "already unpacked: kept."
+elif system_hangover; then
+  echo "the system Wine is Hangover $HANGOVER_VER with WowBox64: used as it is."
+else
+  cd "$H_/downloads"
+  if [ ! -f "$HANGOVER_TAR" ]; then
+    curl -fL --retry 3 -sS -o "$HANGOVER_TAR.part" "$HANGOVER_URL" || die "download failed: $HANGOVER_URL"
+    mv -f "$HANGOVER_TAR.part" "$HANGOVER_TAR"
+  fi
+  echo "$HANGOVER_SHA  $HANGOVER_TAR" | sha256sum -c - || die "Hangover checksum mismatch; delete $H_/downloads/$HANGOVER_TAR and retry."
+  D="$H_/downloads/hangover-$HANGOVER_VER"
+  rm -rf "$D"; mkdir -p "$D"; tar -xf "$HANGOVER_TAR" -C "$D"
+  DEBS=("$D/hangover-wine_${HANGOVER_VER}~trixie_arm64.deb" "$D/hangover-wowbox64_${HANGOVER_VER}_arm64.deb")
+  for d in "${DEBS[@]}"; do [ -f "$d" ] || die "missing in the Hangover release: $(basename "$d")"; done
+  # From apt come only the libraries Hangover's Wine links against (first choice of each
+  # alternative, version limits dropped); libraries already present are left alone.
+  libs=($(missing_pkgs $(dpkg-deb -f "${DEBS[0]}" Depends | tr ',' '\n' |
+          sed 's/|.*//; s/(.*)//; s/ //g' | grep -v -e '^hangover-' -e '^$')))
+  if [ ${#libs[@]} -gt 0 ]; then
+    sudo_ true || needs "needs sudo to install Hangover's libraries: ${libs[*]}"
+    apt_install "${libs[@]}"
+  else echo "Hangover's libraries are already installed."; fi
+  rm -rf "$H_/hangover.partial"
+  for d in "${DEBS[@]}"; do dpkg-deb -x "$d" "$H_/hangover.partial"; done
+  rm -rf "$H_/hangover"; mv "$H_/hangover.partial" "$H_/hangover"
+  rm -rf "$D" "$H_/downloads/$HANGOVER_TAR"
+  "$H_/hangover/usr/bin/wine" --version
 fi
 
 step "Unpack the game from the GOG installer"
@@ -227,7 +250,8 @@ if [ -f "$WINEPREFIX/system.reg" ]; then
   echo "existing Wine prefix kept."
   mark prefix
 elif ! done_ prefix; then
-  $WINE_CMD wineboot -i </dev/null >/dev/null 2>&1 || true
+  # Without this override Wine waits on an invisible "install Mono/Gecko?" question.
+  WINEDLLOVERRIDES="mscoree=;mshtml=" timeout 300 $WINE_CMD wineboot -i </dev/null >/dev/null 2>&1 || true
   $WINESERVER_CMD -w </dev/null >/dev/null 2>&1 || true
   [ -f "$WINEPREFIX/system.reg" ] || die "wineboot did not create $WINEPREFIX"
   # Sound off, as tested (it crackled): delete this value to try sound.
