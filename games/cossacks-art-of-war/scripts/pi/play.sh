@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# play.sh [--res auto|native|WxH] [--fps]: start Cossacks: The Art of War (Hangover + WowBox64,
+# play.sh [--res auto|native|WxH] [--no-sound] [--fps]: start Cossacks: The Art of War (Hangover + WowBox64,
 # cnc-ddraw borderless full screen). Used by the desktop shortcut. Needs no sudo.
 #   --res auto   (default) run the game, and the display while it runs, at the largest mode with the
 #                screen's own shape that this board is fast enough for: up to 1920 wide on a Pi 5
@@ -13,20 +13,22 @@
 #                to the whole screen.
 #   --res native leave the display mode alone; the game runs at the largest of its resolutions
 #                that fits the screen and cnc-ddraw scales it.
+#   --no-sound   start without any sound or music.
 #   --fps        show Mesa's GALLIUM_HUD=fps counter (it counts presents, not game frames).
 # The resolution chosen here replaces the one picked in the game's Options menu on each start.
 set -u
 export CAOW_HOME="${CAOW_HOME:-$(cd "$(dirname "$0")/../.." && pwd)}"
 cd "$CAOW_HOME" || exit 2
 
-RES=auto; FPS=0
+RES=auto; FPS=0; SOUND=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --res) RES=${2:-}; shift ;;
     --res=*) RES=${1#--res=} ;;
+    --no-sound) SOUND=0 ;;
     --fps) FPS=1 ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
-    *) echo "usage: play.sh [--res auto|native|WxH] [--fps]" >&2; exit 2 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    *) echo "usage: play.sh [--res auto|native|WxH] [--no-sound] [--fps]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -62,6 +64,15 @@ started() {
 # The lock also covers the seconds after the game ends, while the display mode is put back.
 exec 9>"$CAOW_HOME/.play.lock"
 if ! flock -w 15 9 || started; then echo "Cossacks: The Art of War is already running." | tee -a "$LOG"; exit 1; fi
+
+# Sound on or off: an empty Audio driver in this game's own Wine prefix means no sound device.
+if grep -q '^"Audio"=""' "$WINEPREFIX/user.reg" 2>/dev/null; then HAVE=0; else HAVE=1; fi
+if [ "$SOUND" != "$HAVE" ]; then
+  if [ "$SOUND" = 0 ]; then set -- add 'HKCU\Software\Wine\Drivers' /v Audio /t REG_SZ /d '' /f
+  else set -- delete 'HKCU\Software\Wine\Drivers' /v Audio /f; fi
+  $WINE_CMD reg "$@" </dev/null >>"$LOG" 2>&1 9>&- || echo "could not change the sound setting" | tee -a "$LOG"
+  $WINESERVER_CMD -w </dev/null >>"$LOG" 2>&1 9>&- || true
+fi
 
 # Resolutions the game offers (Options > Video Resolution with cnc-ddraw resolutions=2).
 GAME_MODES="800x600 864x486 928x580 960x600 1024x576 1024x768 1152x720 1152x864 1280x720

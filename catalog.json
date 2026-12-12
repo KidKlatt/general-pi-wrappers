@@ -96,8 +96,8 @@
       "short_id": "caow",
       "title": "Cossacks: The Art of War",
       "path": "games/cossacks-art-of-war",
-      "wrapper_version": "0.9.0",
-      "tag": "cossacks-art-of-war/v0.9.0",
+      "wrapper_version": "0.10.0",
+      "tag": "cossacks-art-of-war/v0.10.0",
       "status": "playable",
       "min_manager_version": "0.2.0",
       "setup_interface": 1,
@@ -114,7 +114,7 @@
         {
           "device": "pi5",
           "ram_gb": 8,
-          "config": "Hangover 11.16 + WowBox64 (BOX64_DYNAREC_CALLRET=1), cnc-ddraw 7.1.0.0 as mdraw.dll, borderless full screen, singlecpu=false, play.sh --res auto",
+          "config": "Hangover 11.16 + WowBox64 (BOX64_DYNAREC_CALLRET=1), cnc-ddraw 7.1.0.0 as mdraw.dll, borderless full screen, singlecpu=false, PULSE_LATENCY_MSEC=60, play.sh --res auto",
           "fps_typical": 29,
           "fps_low": 28.3,
           "rating": null
