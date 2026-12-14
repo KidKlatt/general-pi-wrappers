@@ -21,6 +21,7 @@ repository [General_Pi_Workshop](https://github.com/KidKlatt/General_Pi_Workshop
 | [games/cossacks-art-of-war](games/cossacks-art-of-war/) | Cossacks: The Art of War | `1207662823` | 0.10.0 | beta: 28-30 FPS at 1920x1080 on a Pi 5 with sound, 22-27 at 1280x800 on a Pi 4 (measured without sound) |
 | [games/rise-of-nations-gold](games/rise-of-nations-gold/) | Rise of Nations: Gold Edition (with Thrones and Patriots) | two CD ISOs **and** patched `nations.exe`, `patriots.exe` (all user-supplied) | 0.9.0 | beta: played on a Pi 5; base game runs on a Pi 4 |
 | [games/warcraft-3](games/warcraft-3/) | Warcraft III: Reign of Chaos | CD ISO **and** Blizzard's patch `War3ROC_127b_English.exe` (both user-supplied) | 0.1.1 | preliminary: last Night Elf battle 56-58 FPS on a Pi 5, about 27 on a Pi 4; setup needs you for Blizzard's installer and the CD key |
+| [games/star-wars-battlefront](games/star-wars-battlefront/) | Star Wars: Battlefront (Classic, 2004) | `1668107107` | 0.9.0 | beta: 71 FPS average in a 10-minute battle at 1280x800 on a Pi 5, about 31 on a Pi 4 |
 
 The machine-readable version of this table is [catalog.json](catalog.json), generated from each
 game's `game.json` by `python tools/build-catalog.py` (run `--check` before merging).

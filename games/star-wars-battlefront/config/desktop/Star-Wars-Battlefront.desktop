@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Star Wars: Battlefront
+Comment=Play Star Wars: Battlefront (Hangover Wine, full screen)
+Exec=@GAME_HOME@/scripts/pi/play.sh
+Icon=@GAME_HOME@/icon.png
+Terminal=false
+Categories=Game;ActionGame;

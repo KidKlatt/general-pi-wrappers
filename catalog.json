@@ -353,6 +353,64 @@
       ]
     },
     {
+      "slug": "star-wars-battlefront",
+      "short_id": "swbf",
+      "title": "Star Wars: Battlefront (Classic, 2004)",
+      "path": "games/star-wars-battlefront",
+      "wrapper_version": "0.9.0",
+      "tag": "star-wars-battlefront/v0.9.0",
+      "status": "playable",
+      "min_manager_version": "0.2.0",
+      "setup_interface": 1,
+      "uninstall": true,
+      "summary": "Star Wars: Battlefront (Classic, 2004) full screen on Hangover 11.16 + FEX with a small WineD3D patch and a small Direct3D 9 wrapper, both built during setup. Smooth at 1280x800 on a Pi 5; about 30 FPS on a Pi 4.",
+      "known_issues": 4,
+      "requirements": {
+        "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+        "disk_gb": 10,
+        "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
+        "setup_time": "about 5 minutes on a Pi 5, 8 on a Pi 4 (SSD), plus apt installs on a new Pi"
+      },
+      "performance": [
+        {
+          "device": "pi5",
+          "ram_gb": 8,
+          "config": "Hangover 11.16 + FEX, WineD3D with this project's patch, d3d9nosync, system Mesa; the game's default (low) graphics settings",
+          "fps_typical": 71,
+          "fps_low": 37.9,
+          "rating": null
+        },
+        {
+          "device": "pi4",
+          "ram_gb": 4,
+          "config": "Hangover 11.16 + FEX, WineD3D with this project's patch, d3d9nosync, system Mesa; the game's default (low) graphics settings",
+          "fps_typical": 30.8,
+          "fps_low": 7.8,
+          "rating": null
+        }
+      ],
+      "products": [
+        {
+          "product_id": "1668107107",
+          "title": "STAR WARS Battlefront (Classic, 2004)",
+          "gog_build_id": "53660368979918933",
+          "gog_installer_build": "40999",
+          "files": [
+            {
+              "name": "setup_star_wars_battlefront_1.3.7.4_(40999).exe",
+              "bytes": 846592,
+              "sha256": "01d0637d8757c46065ab2daadbc092ba8497e01ac00d31b2698e2e943f2cc0d9"
+            },
+            {
+              "name": "setup_star_wars_battlefront_1.3.7.4_(40999)-1.bin",
+              "bytes": 2240712711,
+              "sha256": "1add5021977d0447ba6236eb2a36ab9bad798307c40c55f34de8aa0d5c09b853"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "slug": "sudden-strike-2",
       "short_id": "ss2",
       "title": "Sudden Strike 2",
