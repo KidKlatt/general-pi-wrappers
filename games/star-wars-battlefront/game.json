@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "slug": "star-wars-battlefront",
+  "short_id": "swbf",
+  "title": "Star Wars: Battlefront (Classic, 2004)",
+  "wrapper": {
+    "version": "0.9.0",
+    "status": "playable",
+    "phase": "5 - Package",
+    "updated": "2026-12-13",
+    "public_repo": null,
+    "changelog": "CHANGELOG.md"
+  },
+  "gog_products": [
+    {
+      "product_id": "1668107107",
+      "title": "STAR WARS Battlefront (Classic, 2004)",
+      "gog_build_id": "53660368979918933",
+      "gog_version": "1.3.7.4",
+      "installer": {
+        "kind": "offline",
+        "gog_installer_build": "40999",
+        "format": "Inno Setup 5.6.2 (unicode)",
+        "files": [
+          {
+            "name": "setup_star_wars_battlefront_1.3.7.4_(40999).exe",
+            "bytes": 846592,
+            "sha256": "01d0637d8757c46065ab2daadbc092ba8497e01ac00d31b2698e2e943f2cc0d9"
+          },
+          {
+            "name": "setup_star_wars_battlefront_1.3.7.4_(40999)-1.bin",
+            "bytes": 2240712711,
+            "sha256": "1add5021977d0447ba6236eb2a36ab9bad798307c40c55f34de8aa0d5c09b853"
+          }
+        ]
+      },
+      "main_exe": "GameData/Battlefront.exe"
+    }
+  ],
+  "iso_sources": [],
+  "targets": [
+    {
+      "device": "pi5",
+      "ram_gb": 8,
+      "resolution": "1280x800",
+      "config": "Hangover 11.16 + FEX, WineD3D with this project's patch, d3d9nosync, system Mesa; the game's default (low) graphics settings",
+      "fps": {
+        "typical": 71,
+        "low": 37.9,
+        "scene": "10-minute Geonosis battle: average 71, median 77, 5th percentile 41 (about 40 is the spawn screen). Hoth: standing 80-84, moving 78-81. Earlier runs with the workshop build: better graphics (view and LOD distance max, shadows High) about 50; 1920x1080 41-44; one unexplained 2-second dip to 14 in one of three 10-minute battles."
+      },
+      "tested": [
+        "setup from scratch",
+        "first start and new profile",
+        "menus",
+        "Instant Action",
+        "Galactic Conquest save/load",
+        "quit from the game menu",
+        "uninstall"
+      ],
+      "result": "Setup into an empty folder twice (exit 0, 3.5 and 4.6 minutes; apt packages were already present). Scripted play; no crash, 65 C, no throttling. A person played the workshop build (older patch set, same wrapper DLL) on this Pi and approved it, without details.",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi-swbf.env",
+      "rating": null
+    },
+    {
+      "device": "pi4",
+      "ram_gb": 4,
+      "resolution": "1280x800",
+      "config": "Hangover 11.16 + FEX, WineD3D with this project's patch, d3d9nosync, system Mesa; the game's default (low) graphics settings",
+      "fps": {
+        "typical": 30.8,
+        "low": 7.8,
+        "scene": "10-minute Geonosis battle: average 31, median 32, 5th percentile 17. Hoth: standing 32, moving 34, spawn screen 14-15. Measured on a virtual 1280x800 screen (no monitor attached)."
+      },
+      "tested": [
+        "setup from scratch",
+        "menus",
+        "Instant Action"
+      ],
+      "result": "Setup into an empty folder (exit 0, 8 minutes; apt packages were already present). Scripted play without a monitor; no crash, 52 C, no throttling. play.sh itself and this build on a real monitor were not run on a Pi 4; an earlier build was (27-29 FPS on Hoth).",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi-swbf.env",
+      "rating": null
+    }
+  ],
+  "notes": {
+    "summary": "Star Wars: Battlefront (Classic, 2004) full screen on Hangover 11.16 + FEX with a small WineD3D patch and a small Direct3D 9 wrapper, both built during setup. Smooth at 1280x800 on a Pi 5; about 30 FPS on a Pi 4.",
+    "known_issues": [
+      "The battle resolution is saved in the player profile. If a battle fills only a corner of the screen (for example after moving to another monitor), choose a size the display offers in the game's Options > Video and start the game again.",
+      "On a Pi 4, heavy moments in large battles drop below 20 FPS.",
+      "Multiplayer and the two story campaigns have not been tested; the intro movies are skipped.",
+      "A short stutter (about 2 seconds) was seen once in three 10-minute battles on a Pi 5; cause unknown."
+    ],
+    "tips": [
+      "The first start asks for a player profile; its default graphics settings are the ones the frame rates were measured with.",
+      "To change the resolution use the game's Options > Video, quit and start again: play.sh sets the display to the size saved there.",
+      "A Pi 5 has room for higher view distance and shadows (about 50 FPS)."
+    ]
+  },
+  "requirements": {
+    "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+    "disk_gb": 10,
+    "tested_on": "Raspberry Pi 5 (8 GB) and Raspberry Pi 4 (4 GB), Debian 13 trixie, Hangover 11.16",
+    "setup_time": "about 5 minutes on a Pi 5, 8 on a Pi 4 (SSD), plus apt installs on a new Pi"
+  },
+  "stack": {
+    "track": "hangover",
+    "wine": "Hangover 11.16, private copy in <home>/hangover (unpacked from the official release by setup.sh), with i386 wined3d.dll rebuilt from Hangover's Wine source (tag hangover-11.16) and patches/wine-hangover-11.16-swbf.patch (llvm-mingw 20261117)",
+    "emulator": "FEX (hangover-libwow64fex 11.16)",
+    "renderer": "Direct3D 9 -> tools/d3d9nosync -> WineD3D -> OpenGL (V3D), system Mesa, X11 driver under Xwayland"
+  },
+  "depends_on": [],
+  "provides": [],
+  "entry_points": {
+    "setup": "scripts/pi/setup.sh",
+    "setup_interface": 1,
+    "setup_options": [],
+    "play": "scripts/pi/play.sh",
+    "play_options": [
+      {
+        "option": "--fps",
+        "label": "FPS counter",
+        "help": "Mesa's frame-rate counter in the top left corner"
+      }
+    ],
+    "uninstall": "scripts/pi/uninstall.sh",
+    "desktop": [
+      "config/desktop/Star-Wars-Battlefront.desktop"
+    ]
+  }
+}
