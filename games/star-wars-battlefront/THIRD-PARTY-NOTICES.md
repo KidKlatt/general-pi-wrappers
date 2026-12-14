@@ -21,7 +21,7 @@ versions.
 
 | Path | What it is | License |
 |---|---|---|
-| `patches/wine-hangover-11.16-swbf.patch` | Changes to Wine's `wined3d` (`dlls/wined3d` of the Hangover 11.16 source), switched on by `WINE_D3D_HEAP_UPLOAD`; a subset of the patch of the Rise of Nations and Empire Earth wrappers | A modification of Wine, so Wine's license: LGPL 2.1 or later. |
+| `patches/wine-hangover-11.16-swbf.patch` | Changes to Wine's `wined3d` (`dlls/wined3d` of the Hangover 11.16 source), a buffer change switched on by `WINE_D3D_HEAP_UPLOAD` (a subset of the patch of the Rise of Nations and Empire Earth wrappers) and a fix that enables the OpenGL alpha test | A modification of Wine, so Wine's license: LGPL 2.1 or later. |
 
 ## Built on your Pi
 

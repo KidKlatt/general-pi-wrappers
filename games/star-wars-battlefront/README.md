@@ -1,6 +1,6 @@
 # Star Wars: Battlefront (Classic, 2004) on a Raspberry Pi
 
-**Beta (0.9.0).** Play **STAR WARS Battlefront (Classic, 2004)** (the GOG release, 32-bit x86,
+**Beta (0.9.1).** Play **STAR WARS Battlefront (Classic, 2004)** (the GOG release, 32-bit x86,
 Direct3D 9) full screen on a Raspberry Pi 5 or Pi 4 through Hangover 11.16 (Wine for ARM with the
 FEX x86 emulator). **You need your own copy of the game**; this folder holds only the setup scripts,
 configuration, a small patch for Wine and the source of a small helper DLL. The game's own files are

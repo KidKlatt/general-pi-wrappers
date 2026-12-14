@@ -268,6 +268,12 @@ export PATH="$H/tools/$LLVM_MINGW/bin:$PATH"
 # ---------------------------------------------------------------------------------------------
 step "Getting Hangover's Wine source ($WINE_TAG) and applying the project's patch"
 SRC="$H/build/wine-hangover"
+# An update can bring a changed patch: then Wine is patched and built again.
+PATCH_SUM="$(sha256sum "$H/$WINE_PATCH" | cut -d' ' -f1)"
+if done_ source && [ "$(cat "$MARK/patch.sha256" 2>/dev/null)" != "$PATCH_SUM" ]; then
+  echo "the project's Wine patch has changed: building again."
+  rm -f "$MARK/source.done" "$MARK/build.done"
+fi
 if ! done_ source; then
   rm -rf "$SRC"
   git clone --depth 1 --branch "$WINE_TAG" "$WINE_GIT" "$SRC"
@@ -275,6 +281,7 @@ if ! done_ source; then
   cd "$SRC"
   patch -p1 --dry-run < "$H/$WINE_PATCH" >/dev/null || die "the project's Wine patch does not apply."
   patch -p1 < "$H/$WINE_PATCH"
+  echo "$PATCH_SUM" > "$MARK/patch.sha256"
   mark source
 else echo "already done"; fi
 
