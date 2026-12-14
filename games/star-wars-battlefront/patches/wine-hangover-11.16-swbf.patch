@@ -125,6 +125,27 @@ index 9622810..f45dbee 100644
      client->mapped_box = *box;
      return true;
  }
+diff --git a/dlls/wined3d/glsl_shader.c b/dlls/wined3d/glsl_shader.c
+index b84fb39..1b7c394 100644
+--- a/dlls/wined3d/glsl_shader.c
++++ b/dlls/wined3d/glsl_shader.c
+@@ -12051,6 +12051,16 @@ static void glsl_fragment_pipe_alpha_test_func(struct wined3d_context_gl *contex
+     GLfloat ref;
+     GLint func;
+ 
++    /* Hangover 11.16 sets the function but never enables the test in a legacy context: alpha-tested
++     * textures (leaves, fences) come out as solid quads. Off for ALWAYS, which keeps early depth tests. */
++    if (state->extra_ps_args.alpha_func == WINED3D_CMP_ALWAYS)
++    {
++        gl_info->gl_ops.gl.p_glDisable(GL_ALPHA_TEST);
++        checkGLcall("glDisable(GL_ALPHA_TEST)");
++        return;
++    }
++    gl_info->gl_ops.gl.p_glEnable(GL_ALPHA_TEST);
++
+     if ((func = wined3d_gl_compare_func(state->extra_ps_args.alpha_func)))
+     {
+         if ((buffer = context_gl->c.device->push_constants[WINED3D_PUSH_CONSTANTS_PS_FFP]))
 diff --git a/dlls/wined3d/wined3d_private.h b/dlls/wined3d/wined3d_private.h
 index cb1ca03..3181125 100644
 --- a/dlls/wined3d/wined3d_private.h

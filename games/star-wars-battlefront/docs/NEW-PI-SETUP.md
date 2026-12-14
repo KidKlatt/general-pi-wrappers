@@ -6,7 +6,8 @@ One script, [`scripts/pi/setup.sh`](../scripts/pi/setup.sh), sets up:
   programs) in `~/swbf/hangover`. Your system's Wine, if any, is not touched;
 - **one Wine file rebuilt** from Hangover's own source with this project's small patch
   ([`patches/wine-hangover-11.16-swbf.patch`](../patches/wine-hangover-11.16-swbf.patch)): Direct3D
-  fills its buffers without waiting for the render thread;
+  fills its buffers without waiting for the render thread, and leaves and fences are cut out instead
+  of drawn as solid squares;
 - a small **Direct3D 9 wrapper** ([`tools/d3d9nosync`](../tools/d3d9nosync/d3d9nosync.c)), built on
   the Pi and put next to the game's executable. It stops the game from waiting for the graphics
   chip after every frame and saves the chip some needless full-screen passes;
@@ -88,6 +89,11 @@ particles on Medium and shadows on High it ran at about 50 FPS; 1920x1080 with l
 `innoextract tmux curl ca-certificates xz-utils patch git python3 wlr-randr gcc libc6-dev make flex
 bison pkg-config binutils`, plus the runtime libraries Hangover's Wine package depends on. The
 uninstaller leaves them (other programs may use them); remove them with apt yourself if you want.
+
+## Updating from an earlier version
+
+Get the new version of this folder and run its `scripts/pi/setup.sh` again (no `--installer` needed).
+It keeps the game, your saves and settings, and rebuilds only what changed (1.5 minutes on a Pi 5).
 
 ## Known issues
 
