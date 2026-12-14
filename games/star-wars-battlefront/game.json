@@ -62,7 +62,7 @@
       "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland",
       "profile": "config/profile-play.env",
       "device_file": "config/pi-swbf.env",
-      "rating": null
+      "rating": "smooth"
     },
     {
       "device": "pi4",

@@ -378,7 +378,7 @@
           "config": "Hangover 11.16 + FEX, WineD3D with this project's patch, d3d9nosync, system Mesa; the game's default (low) graphics settings",
           "fps_typical": 71,
           "fps_low": 37.9,
-          "rating": null
+          "rating": "smooth"
         },
         {
           "device": "pi4",
