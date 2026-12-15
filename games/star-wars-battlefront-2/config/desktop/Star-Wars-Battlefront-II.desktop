@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Star Wars: Battlefront II
+Comment=Play Star Wars: Battlefront II (Hangover Wine, full screen)
+Exec=@GAME_HOME@/scripts/pi/play.sh
+Icon=@GAME_HOME@/icon.png
+Terminal=false
+Categories=Game;ActionGame;
