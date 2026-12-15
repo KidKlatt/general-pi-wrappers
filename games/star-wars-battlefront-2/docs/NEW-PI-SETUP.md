@@ -20,7 +20,7 @@ One script, [`scripts/pi/setup.sh`](../scripts/pi/setup.sh), sets up:
 
 | | |
 |---|---|
-| Pi | Raspberry Pi 5 (tested, 8 GB). A Pi 4 is not tested yet. A Pi 5 needs the 4 KB-page kernel (the script says how). |
+| Pi | Raspberry Pi 5 (tested, 8 GB). Not a Pi 4: the game is borderline there, so it is not supported. A Pi 5 needs the 4 KB-page kernel (the script says how). |
 | OS | 64-bit Raspberry Pi OS (or Debian) **13 "trixie"** with the normal desktop (labwc/Wayland). Hangover's package is built for trixie; the script refuses anything else. |
 | Display | A monitor and the desktop logged in. |
 | Disk | 16 GB free in your home folder (about 14 GB stay used; `build/`, `downloads/` and the compiler in `tools/llvm-mingw-*`, about 1.5 GB, can be deleted afterwards). The installer itself is another 6.7 GB, wherever you keep it. |
@@ -95,8 +95,9 @@ It keeps the game, your profiles and saves, and rebuilds only what changed.
 - **A new player profile is on High graphics:** set Low in Options > Video (step 6).
 - **A battle fills only a corner of the screen:** see [Resolution and graphics](#resolution-and-graphics).
 - Endor, the forest map, is the heaviest: about 49 FPS while moving, 41 at worst in a 10-minute battle.
-- Not tested yet: a Pi 4, saving and loading, the campaign, Galactic Conquest, space battles, heroes,
-  multiplayer, higher graphics settings. The intro movies are skipped.
+- Tested: Instant Action, Galactic Conquest with saving and loading, a space battle (Space Yavin, 80 FPS)
+  and Hero Assault (Mos Eisley, 59-69 FPS). Not tested yet: the story campaign, multiplayer,
+  higher graphics settings. The intro movies are skipped.
 - If the game ever hangs, this closes it and restores the display:
 
   ```bash

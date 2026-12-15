@@ -52,18 +52,22 @@
       "fps": {
         "typical": 49,
         "low": 41.3,
-        "scene": "Instant Action, spawn / standing / moving: Endor 67/49/49, Geonosis 80/73/79, Hoth 72/66/73, Mustafar 54/74/80 (the game caps at 80). 10-minute Endor battle: average 70.8 (flattered: the soldier was stuck at trees for part of it), 5% low 42.9, lowest 41.3. A battle loads in about 5 seconds."
+        "scene": "Instant Action, spawn / standing / moving: Endor 67/49/49, Geonosis 80/73/79, Hoth 72/66/73, Mustafar 54/74/80 (the game caps at 80). 10-minute Endor battle: average 70.8 (flattered: the soldier was stuck at trees for part of it), 5% low 42.9, lowest 41.3. A battle loads in about 5 seconds. Galactic Conquest: map 80, Naboo battle 78 standing / 76 moving. Space Yavin: 80 while flying. Hero Assault on Mos Eisley (Luke): 59 standing / 69 moving."
       },
       "tested": [
         "setup from scratch",
         "setup over an existing install",
         "menus",
         "Instant Action",
+        "Galactic Conquest save/load",
+        "Galactic Conquest battle",
+        "space battle",
+        "Hero Assault",
         "quit from the game menu",
         "desktop shortcut",
         "uninstall"
       ],
-      "result": "Setup into an empty folder (exit 0, under 5 minutes; apt packages were already present), then Instant Action from that copy: Endor 66/49/49, Geonosis 80/69/73 FPS, loads 4-6 s; play.sh switched the display to 1280x800 and back; uninstall removed only that folder. Setup over the existing workshop install kept the player profile byte for byte; a second run skipped every step. Scripted play, no crash, 67.5 C in a 10-minute battle, no throttling. Not yet played by a person.",
+      "result": "Setup into an empty folder (exit 0, under 5 minutes; apt packages were already present), then Instant Action from that copy: Endor 66/49/49, Geonosis 80/69/73 FPS, loads 4-6 s; play.sh switched the display to 1280x800 and back; uninstall removed only that folder. Setup over the existing workshop install kept the player profile byte for byte; a second run skipped every step. Scripted play, no crash, 67.5 C in a 10-minute battle, no throttling. Not yet played by a person. Later the same day (no change to the setup): Galactic Conquest saved and loaded, a GC battle, Space Yavin flown, Hero Assault played as Luke; exit through the menu clean.",
       "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland",
       "profile": "config/profile-play.env",
       "device_file": "config/pi-swbf2.env",
@@ -71,11 +75,11 @@
     }
   ],
   "notes": {
-    "summary": "Star Wars: Battlefront II (Classic, 2005) full screen on Hangover 11.16 + FEX with a WineD3D patch and a small Direct3D 9 wrapper, both built during setup. About 49-80 FPS at 1280x800 on a Pi 5 with Low graphics; battles load in 5 seconds.",
+    "summary": "Star Wars: Battlefront II (Classic, 2005) full screen on Hangover 11.16 + FEX with a WineD3D patch and a small Direct3D 9 wrapper, both built during setup. About 49-80 FPS at 1280x800 on a Pi 5 with Low graphics, space battles at 80; battles load in 5 seconds.",
     "known_issues": [
       "A new player profile starts with every graphics setting on High (under 10 FPS on Endor): set Low in Options > Video.",
       "The battle resolution is saved in the player profile. If a battle fills only a corner of the screen, choose a size the display offers in Options > Video and start the game again.",
-      "Not tested yet: a Pi 4, saving and loading, the campaign, Galactic Conquest, space battles, heroes, multiplayer. The intro movies are skipped."
+      "Pi 5 only: on a Pi 4 the game is borderline and not supported. Not tested yet: the story campaign, multiplayer. The intro movies are skipped."
     ],
     "tips": [
       "Endor is the heaviest map (about 49 FPS while moving); the others run at 66-80.",
@@ -85,7 +89,7 @@
   "requirements": {
     "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
     "disk_gb": 16,
-    "tested_on": "Raspberry Pi 5 (8 GB), Debian 13 trixie, Hangover 11.16",
+    "tested_on": "Raspberry Pi 5 (8 GB), Debian 13 trixie, Hangover 11.16. Not for a Pi 4.",
     "setup_time": "about 5 minutes on a Pi 5 (SSD), plus apt installs on a new Pi and checking the 6.7 GB installer"
   },
   "stack": {

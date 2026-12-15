@@ -14,7 +14,9 @@ not modified.
 | Mustafar | 54 | 74 | 80 FPS |
 
 The game caps itself at 80 FPS. A 10-minute Endor battle never went below 41 FPS. A battle loads in
-about 5 seconds. Only Instant Action has been tested so far, and not on a Pi 4. See
+about 5 seconds. Tested: Instant Action, Galactic Conquest (with saving and loading), a space battle
+(80 FPS) and Hero Assault (59-69 FPS). Not tested: the story campaign, multiplayer. **Pi 5 only:** on a Pi 4 the game is borderline, so it
+is not supported there. See
 [known issues](docs/NEW-PI-SETUP.md#known-issues) before you play.
 
 ## Quick start

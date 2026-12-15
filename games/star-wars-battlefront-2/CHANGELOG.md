@@ -18,5 +18,7 @@ First version; status `playable`. GOG offline installer 1.1, build `10935` (thre
   there is one) and restores it afterwards.
 - Release test, Pi 5 (8 GB): `setup.sh` into an empty folder (exit 0, under 5 minutes; apt packages were
   already present), Endor and Geonosis from that copy (66/49/49 and 80/69/73 FPS spawn/standing/moving),
-  `play.sh` and uninstall; setup over the workshop install kept the player profile unchanged. Driven by a script. Not tested: a Pi 4, saving, the campaign,
-  Galactic Conquest, space battles, heroes, multiplayer.
+  `play.sh` and uninstall; setup over the workshop install kept the player profile unchanged. Driven by a script.
+- Tested later on the same setup (nothing changed): Galactic Conquest saved and loaded, a Galactic Conquest
+  battle on Naboo (76-78 FPS), Space Yavin flown (80 FPS), Hero Assault on Mos Eisley as Luke (59-69 FPS).
+  Not tested: the story campaign, multiplayer. A Pi 4 is not a target: the game is borderline there.

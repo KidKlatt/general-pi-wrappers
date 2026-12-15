@@ -421,12 +421,12 @@
       "min_manager_version": "0.2.0",
       "setup_interface": 1,
       "uninstall": true,
-      "summary": "Star Wars: Battlefront II (Classic, 2005) full screen on Hangover 11.16 + FEX with a WineD3D patch and a small Direct3D 9 wrapper, both built during setup. About 49-80 FPS at 1280x800 on a Pi 5 with Low graphics; battles load in 5 seconds.",
+      "summary": "Star Wars: Battlefront II (Classic, 2005) full screen on Hangover 11.16 + FEX with a WineD3D patch and a small Direct3D 9 wrapper, both built during setup. About 49-80 FPS at 1280x800 on a Pi 5 with Low graphics, space battles at 80; battles load in 5 seconds.",
       "known_issues": 3,
       "requirements": {
         "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
         "disk_gb": 16,
-        "tested_on": "Raspberry Pi 5 (8 GB), Debian 13 trixie, Hangover 11.16",
+        "tested_on": "Raspberry Pi 5 (8 GB), Debian 13 trixie, Hangover 11.16. Not for a Pi 4.",
         "setup_time": "about 5 minutes on a Pi 5 (SSD), plus apt installs on a new Pi and checking the 6.7 GB installer"
       },
       "performance": [
