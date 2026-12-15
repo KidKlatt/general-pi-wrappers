@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "slug": "star-wars-battlefront-2",
+  "short_id": "swbf2",
+  "title": "Star Wars: Battlefront II (Classic, 2005)",
+  "wrapper": {
+    "version": "0.5.0",
+    "status": "playable",
+    "phase": "5 - Package",
+    "updated": "2026-12-14",
+    "public_repo": null,
+    "changelog": "CHANGELOG.md"
+  },
+  "gog_products": [
+    {
+      "product_id": "1421404701",
+      "title": "STAR WARS Battlefront II",
+      "gog_build_id": null,
+      "gog_version": "1.1",
+      "installer": {
+        "kind": "offline",
+        "gog_installer_build": "10935",
+        "format": "Inno Setup 5.6.2 (unicode), .exe and two .bin files",
+        "files": [
+          {
+            "name": "setup_star_wars_battlefront_ii_1.1_(10935).exe",
+            "bytes": 913168,
+            "sha256": "5583afc78b073815614ce4e17548385df19e8d965d0ccc6f86a8278ea11b3a34"
+          },
+          {
+            "name": "setup_star_wars_battlefront_ii_1.1_(10935)-1.bin",
+            "bytes": 4294061054,
+            "sha256": "7d867cc6c436f2cc0d7ce71bf6c672873002d4f9eb03f3d7d03324139b75ad0e"
+          },
+          {
+            "name": "setup_star_wars_battlefront_ii_1.1_(10935)-2.bin",
+            "bytes": 2432153880,
+            "sha256": "a816f3c5a4983ba5b7a16a20180106de86083cda020a91dd01ef748855ee849f"
+          }
+        ]
+      },
+      "main_exe": "GameData/BattlefrontII.exe"
+    }
+  ],
+  "iso_sources": [],
+  "targets": [
+    {
+      "device": "pi5",
+      "ram_gb": 8,
+      "resolution": "1280x800",
+      "config": "Hangover 11.16 + FEX, WineD3D with this project's patch, d3d9nosync, system Mesa; graphics preset Low",
+      "fps": {
+        "typical": 49,
+        "low": 41.3,
+        "scene": "Instant Action, spawn / standing / moving: Endor 67/49/49, Geonosis 80/73/79, Hoth 72/66/73, Mustafar 54/74/80 (the game caps at 80). 10-minute Endor battle: average 70.8 (flattered: the soldier was stuck at trees for part of it), 5% low 42.9, lowest 41.3. A battle loads in about 5 seconds."
+      },
+      "tested": [
+        "setup from scratch",
+        "setup over an existing install",
+        "menus",
+        "Instant Action",
+        "quit from the game menu",
+        "desktop shortcut",
+        "uninstall"
+      ],
+      "result": "Setup into an empty folder (exit 0, under 5 minutes; apt packages were already present), then Instant Action from that copy: Endor 66/49/49, Geonosis 80/69/73 FPS, loads 4-6 s; play.sh switched the display to 1280x800 and back; uninstall removed only that folder. Setup over the existing workshop install kept the player profile byte for byte; a second run skipped every step. Scripted play, no crash, 67.5 C in a 10-minute battle, no throttling. Not yet played by a person.",
+      "os": "Raspberry Pi OS 64-bit (Debian 13 trixie), labwc/Wayland + Xwayland",
+      "profile": "config/profile-play.env",
+      "device_file": "config/pi-swbf2.env",
+      "rating": null
+    }
+  ],
+  "notes": {
+    "summary": "Star Wars: Battlefront II (Classic, 2005) full screen on Hangover 11.16 + FEX with a WineD3D patch and a small Direct3D 9 wrapper, both built during setup. About 49-80 FPS at 1280x800 on a Pi 5 with Low graphics; battles load in 5 seconds.",
+    "known_issues": [
+      "A new player profile starts with every graphics setting on High (under 10 FPS on Endor): set Low in Options > Video.",
+      "The battle resolution is saved in the player profile. If a battle fills only a corner of the screen, choose a size the display offers in Options > Video and start the game again.",
+      "Not tested yet: a Pi 4, saving and loading, the campaign, Galactic Conquest, space battles, heroes, multiplayer. The intro movies are skipped."
+    ],
+    "tips": [
+      "Endor is the heaviest map (about 49 FPS while moving); the others run at 66-80.",
+      "To change the resolution use the game's Options > Video, quit and start again: play.sh sets the display to the size saved there."
+    ]
+  },
+  "requirements": {
+    "os": "Raspberry Pi OS 64-bit / Debian 13 trixie, 4 KB kernel pages, labwc/Wayland desktop",
+    "disk_gb": 16,
+    "tested_on": "Raspberry Pi 5 (8 GB), Debian 13 trixie, Hangover 11.16",
+    "setup_time": "about 5 minutes on a Pi 5 (SSD), plus apt installs on a new Pi and checking the 6.7 GB installer"
+  },
+  "stack": {
+    "track": "hangover",
+    "wine": "Hangover 11.16, private copy in <home>/hangover (unpacked from the official release by setup.sh), with i386 wined3d.dll rebuilt from Hangover's Wine source (tag hangover-11.16) and patches/wine-hangover-11.16-swbf2.patch (llvm-mingw 20261117)",
+    "emulator": "FEX (hangover-libwow64fex 11.16)",
+    "renderer": "Direct3D 9 -> tools/d3d9nosync -> WineD3D -> OpenGL (V3D), system Mesa, X11 driver under Xwayland"
+  },
+  "depends_on": [],
+  "provides": [],
+  "entry_points": {
+    "setup": "scripts/pi/setup.sh",
+    "setup_interface": 1,
+    "setup_options": [],
+    "play": "scripts/pi/play.sh",
+    "play_options": [
+      {
+        "option": "--fps",
+        "label": "FPS counter",
+        "help": "Mesa's frame-rate counter in the top left corner"
+      }
+    ],
+    "uninstall": "scripts/pi/uninstall.sh",
+    "desktop": [
+      "config/desktop/Star-Wars-Battlefront-II.desktop"
+    ]
+  }
+}

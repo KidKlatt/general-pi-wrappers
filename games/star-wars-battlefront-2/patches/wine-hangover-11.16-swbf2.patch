@@ -1,0 +1,186 @@
+diff --git a/dlls/wined3d/buffer.c b/dlls/wined3d/buffer.c
+index 5e1f0de..ccbf465 100644
+--- a/dlls/wined3d/buffer.c
++++ b/dlls/wined3d/buffer.c
+@@ -787,16 +787,25 @@ void wined3d_buffer_acquire_bo_for_write(struct wined3d_buffer *buffer, struct w
+     wined3d_context_copy_bo_address(context, &dst, &src, 1, &range, WINED3D_MAP_WRITE | WINED3D_MAP_DISCARD);
+ }
+ 
++static void wined3d_buffer_copy_bo_address_flags(struct wined3d_buffer *dst_buffer, struct wined3d_context *context,
++        unsigned int dst_offset, const struct wined3d_const_bo_address *src_addr, unsigned int size, uint32_t extra_flags);
++
+ void wined3d_buffer_copy_bo_address(struct wined3d_buffer *dst_buffer, struct wined3d_context *context,
+         unsigned int dst_offset, const struct wined3d_const_bo_address *src_addr, unsigned int size)
+ {
+-    uint32_t map_flags = WINED3D_MAP_WRITE;
++    wined3d_buffer_copy_bo_address_flags(dst_buffer, context, dst_offset, src_addr, size, 0);
++}
++
++static void wined3d_buffer_copy_bo_address_flags(struct wined3d_buffer *dst_buffer, struct wined3d_context *context,
++        unsigned int dst_offset, const struct wined3d_const_bo_address *src_addr, unsigned int size, uint32_t extra_flags)
++{
++    uint32_t map_flags = WINED3D_MAP_WRITE | extra_flags;
+     struct wined3d_bo_address dst_addr;
+     struct wined3d_range range;
+     DWORD dst_location;
+ 
+     if (!dst_offset && size == dst_buffer->resource.size)
+-        map_flags |= WINED3D_MAP_DISCARD;
++        map_flags = (map_flags & ~WINED3D_MAP_NOOVERWRITE) | WINED3D_MAP_DISCARD;
+ 
+     if (map_flags & WINED3D_MAP_DISCARD)
+         wined3d_buffer_acquire_bo_for_write(dst_buffer, context);
+@@ -878,7 +887,9 @@ void wined3d_buffer_update_sub_resource(struct wined3d_buffer *buffer, struct wi
+     }
+     else
+     {
+-        wined3d_buffer_copy_bo_address(buffer, context, offset, &upload_bo->addr, size);
++        wined3d_buffer_copy_bo_address_flags(buffer, context, offset, &upload_bo->addr, size,
++                (upload_bo->flags & UPLOAD_BO_DISCARD) ? WINED3D_MAP_DISCARD
++                : (upload_bo->flags & UPLOAD_BO_NOOVERWRITE) ? WINED3D_MAP_NOOVERWRITE : 0);
+     }
+ }
+ 
+diff --git a/dlls/wined3d/context_gl.c b/dlls/wined3d/context_gl.c
+index e5b41ff..1e027cf 100644
+--- a/dlls/wined3d/context_gl.c
++++ b/dlls/wined3d/context_gl.c
+@@ -3032,8 +3032,18 @@ void wined3d_context_gl_copy_bo_address(struct wined3d_context_gl *context_gl,
+         if ((map_flags & WINED3D_MAP_DISCARD) && (dst_bo->flags & GL_MAP_WRITE_BIT))
+         {
+             dst_ptr = wined3d_context_gl_map_bo_address(context_gl, dst, dst_bo->size, map_flags);
+-            memcpy(dst_ptr, src->addr, dst_bo->size);
++            /* A discarding write may cover only a part of the buffer. */
++            for (i = 0; i < range_count; ++i)
++                memcpy(dst_ptr + ranges[i].offset, src->addr + ranges[i].offset, ranges[i].size);
++            wined3d_context_gl_unmap_bo_address(context_gl, dst, range_count, ranges);
++        }
++        else if ((map_flags & WINED3D_MAP_NOOVERWRITE) && (dst_bo->flags & GL_MAP_WRITE_BIT)
++                && (dst_ptr = wined3d_context_gl_map_bo_address(context_gl, dst, dst_bo->size, map_flags)))
++        {
++            for (i = 0; i < range_count; ++i)
++                memcpy(dst_ptr + ranges[i].offset, src->addr + ranges[i].offset, ranges[i].size);
+             wined3d_context_gl_unmap_bo_address(context_gl, dst, range_count, ranges);
++            wined3d_context_gl_reference_bo(context_gl, dst_bo);
+         }
+         else
+         {
+@@ -3216,7 +3226,14 @@ BOOL wined3d_context_gl_apply_clear_state(struct wined3d_context_gl *context_gl,
+     uint32_t rt_mask = 0, *cur_mask;
+     unsigned int i;
+ 
+-    if (isStateDirty(&context_gl->c, STATE_FRAMEBUFFER) || fb != &state->fb
++    if (!rt_count && dsv && dsv == state->fb.depth_stencil && context_gl->current_fbo
++            && !isStateDirty(&context_gl->c, STATE_FRAMEBUFFER))
++    {
++        /* A depth/stencil clear of the framebuffer that is being drawn to: keep it bound. Another framebuffer
++         * object would make a tile-based GPU store and load the whole screen again. */
++        rt_mask = context_gl->current_fbo->rt_mask;
++    }
++    else if (isStateDirty(&context_gl->c, STATE_FRAMEBUFFER) || fb != &state->fb
+             || rt_count != gl_info->limits.buffers)
+     {
+         struct wined3d_rendertarget_info ds_info = {{0}};
+diff --git a/dlls/wined3d/cs.c b/dlls/wined3d/cs.c
+index 9622810..1211703 100644
+--- a/dlls/wined3d/cs.c
++++ b/dlls/wined3d/cs.c
+@@ -3136,6 +3136,22 @@ static void get_map_pitch(const struct wined3d_format *format, const struct wine
+     }
+ }
+ 
++static bool wined3d_heap_upload_enabled(void)
++{
++    static int enabled = -1;
++
++    if (enabled < 0)
++    {
++        char buffer[8];
++        DWORD len = GetEnvironmentVariableA("WINE_D3D_HEAP_UPLOAD", buffer, sizeof(buffer));
++
++        enabled = len && len < sizeof(buffer) && buffer[0] == '1';
++        if (enabled)
++            ERR_(d3d_perf)("WINE_D3D_HEAP_UPLOAD: heap uploads for unaccelerated buffer maps.\n");
++    }
++    return enabled;
++}
++
+ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, struct wined3d_resource *resource,
+         unsigned int sub_resource_idx, struct wined3d_map_desc *map_desc, const struct wined3d_box *box, uint32_t flags)
+ {
+@@ -3162,7 +3178,11 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+         if (flags & WINED3D_MAP_DISCARD)
+         {
+             if (!device->adapter->adapter_ops->adapter_alloc_bo(device, resource, sub_resource_idx, &addr))
++            {
++                if (resource->type == WINED3D_RTYPE_BUFFER && wined3d_heap_upload_enabled())
++                    goto heap_upload;
+                 return false;
++            }
+ 
+             /* Limit NOOVERWRITE maps to buffers for now; there are too many
+              * ways that a texture can be invalidated to even count. */
+@@ -3196,6 +3216,8 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+         if (!map_ptr)
+         {
+             assert(flags & WINED3D_MAP_NOOVERWRITE);
++            if (resource->type == WINED3D_RTYPE_BUFFER && wined3d_heap_upload_enabled())
++                goto heap_upload;
+             WARN_(d3d_perf)("Not accelerating a NOOVERWRITE map because the sub-resource has no valid address.\n");
+             return false;
+         }
+@@ -3226,6 +3248,7 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+         return true;
+     }
+ 
++heap_upload:
+     get_map_pitch(format, box, map_desc, &size);
+ 
+     if (!(map_desc->data = malloc(size)))
+@@ -3236,6 +3259,12 @@ static bool wined3d_cs_map_upload_bo(struct wined3d_device_context *context, str
+     client->mapped_upload.addr.buffer_object = 0;
+     client->mapped_upload.addr.addr = map_desc->data;
+     client->mapped_upload.flags = UPLOAD_BO_UPLOAD_ON_UNMAP | UPLOAD_BO_FREE_ON_UNMAP;
++    if (resource->type == WINED3D_RTYPE_BUFFER && (flags & WINED3D_MAP_NOOVERWRITE)
++            && !(flags & WINED3D_MAP_DISCARD) && wined3d_heap_upload_enabled())
++        client->mapped_upload.flags |= UPLOAD_BO_NOOVERWRITE;
++    /* Keep the discard of a map that covers only a part of the buffer, or the upload waits for the GPU. */
++    if (resource->type == WINED3D_RTYPE_BUFFER && (flags & WINED3D_MAP_DISCARD) && wined3d_heap_upload_enabled())
++        client->mapped_upload.flags |= UPLOAD_BO_DISCARD;
+     client->mapped_box = *box;
+     return true;
+ }
+diff --git a/dlls/wined3d/glsl_shader.c b/dlls/wined3d/glsl_shader.c
+index b84fb39..1b7c394 100644
+--- a/dlls/wined3d/glsl_shader.c
++++ b/dlls/wined3d/glsl_shader.c
+@@ -12051,6 +12051,16 @@ static void glsl_fragment_pipe_alpha_test_func(struct wined3d_context_gl *contex
+     GLfloat ref;
+     GLint func;
+ 
++    /* Hangover 11.16 sets the function but never enables the test in a legacy context: alpha-tested
++     * textures (leaves, fences) come out as solid quads. Off for ALWAYS, which keeps early depth tests. */
++    if (state->extra_ps_args.alpha_func == WINED3D_CMP_ALWAYS)
++    {
++        gl_info->gl_ops.gl.p_glDisable(GL_ALPHA_TEST);
++        checkGLcall("glDisable(GL_ALPHA_TEST)");
++        return;
++    }
++    gl_info->gl_ops.gl.p_glEnable(GL_ALPHA_TEST);
++
+     if ((func = wined3d_gl_compare_func(state->extra_ps_args.alpha_func)))
+     {
+         if ((buffer = context_gl->c.device->push_constants[WINED3D_PUSH_CONSTANTS_PS_FFP]))
+diff --git a/dlls/wined3d/wined3d_private.h b/dlls/wined3d/wined3d_private.h
+index cb1ca03..82ca7bd 100644
+--- a/dlls/wined3d/wined3d_private.h
++++ b/dlls/wined3d/wined3d_private.h
+@@ -2494,6 +2494,8 @@ bool wined3d_driver_info_init(struct wined3d_driver_info *driver_info,
+ #define UPLOAD_BO_UPLOAD_ON_UNMAP   0x1
+ #define UPLOAD_BO_RENAME_ON_UNMAP   0x2
+ #define UPLOAD_BO_FREE_ON_UNMAP     0x4
++#define UPLOAD_BO_NOOVERWRITE       0x8
++#define UPLOAD_BO_DISCARD           0x10
+ 
+ struct upload_bo
+ {
